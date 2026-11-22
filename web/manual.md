@@ -528,7 +528,7 @@ An API key has the **admin** role. Errors come back as JSON `{"error": "..."}` w
 | `GET/POST /api/alerts`, `POST /api/alerts/test`, `GET/POST /api/backups/schedule`, `POST /api/backups/run`, `POST /api/databases/restore`, `POST /api/policy` | Alerts, backup schedule and restore, security policy |
 | `POST /api/auth/login-2fa`, `/api/auth/2fa/start`, `/2fa/enable`, `/2fa/disable` | Two-factor sign-in (account sessions only, not API keys) |
 | `GET /api/mcp`, `POST /api/mcp` | Is the hosted AI (MCP) endpoint on; switch it on or off (super admin, browser only) |
-| `POST /mcp` | The hosted MCP endpoint (JSON-RPC over HTTP). Needs `Authorization: Bearer crk_...`; off until switched on (see *Using Shiplane from an AI*) |
+| `POST /mcp` | The hosted MCP endpoint (JSON-RPC over HTTP). Needs `Authorization: Bearer crk_...`; off until switched on (see *Using Shiplane from an AI*). `?mode=code` serves Code Mode |
 | `GET /api/routes` | This list, generated |
 
 ## Deploy from the command line or CI
@@ -732,6 +732,7 @@ About 100 tools cover the status, logs, metrics, sites (start, stop, restart, ro
 More devices: `sudo ./setup_wireguard.sh --add laptop` (own keys and address each). `--list` shows devices and when each last connected, `--show NAME` shows the code again, `--remove NAME` revokes a device at once, `--status` shows the tunnel, `--uninstall --yes` removes everything. Options for the first run: `--port`, `--endpoint HOST` (use a domain name or the public IP when the script cannot guess it), `--dns "1.1.1.1, 9.9.9.9"`, `--no-ipv6`.
 
 Good to know: devices can reach the internet but not each other. IPv6 is routed too when the server has it, so nothing leaks around the tunnel. The traffic counts toward the server's monthly traffic allowance. It works next to the Tailscale setup and Docker (different interfaces). Keep the device configs private: anyone with one can use your VPN until you `--remove` it.
+**Code Mode (fewer tokens).** Add `?mode=code` to the hosted address (`https://<your-shiplane>/mcp?mode=code`), or set `SHIPLANE_MCP_MODE=code` for the local version, and the AI gets two tools instead of about 100: `shiplane_search` finds the tools it needs, and `shiplane_execute` runs a few lines of Python that call them, chain them and filter the answers, so only the final result comes back. The tool list shrinks from about 39 KB to under 2 KB, and multi-step questions ("which sites are down, and what do their last log lines say?") take one call instead of many. The snippets run in Shiplane's own small interpreter for a safe subset of Python (no imports, files or network; step, size, time and 50-call limits), and every call inside a snippet is the same tool call with the same key, roles, `confirm` rules and Activity log as before.
 
 ## Reaching the server over Tailscale
 
