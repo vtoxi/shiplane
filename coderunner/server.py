@@ -25,7 +25,7 @@ import traceback
 import time
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, mcp_core, activity, backupupload, domaincheck, files, mail, terminal, alerts, apikeys, appaddress, apps, care, caredetail, gitdeploy, gitproviders, heal, mailtpl, metricslog, perf, watch, auth, backups, billing, cloudflare, config, dbengines, dnsproviders, wildcard, dbops, deploy, dns, emailcheck, firewall, fleet, sso, statuspage, maintenance, migrate, migrator, monitor, serverops, settings, uploads
+from . import __version__, mcp_core, activity, backupupload, domaincheck, files, mail, terminal, alerts, apikeys, appaddress, apps, care, caredetail, gitdeploy, gitproviders, heal, mailtpl, metricslog, perf, watch, auth, backups, billing, cloudflare, config, dbengines, dnsproviders, wildcard, dbops, deploy, dns, emailcheck, firewall, fleet, sshkeys, sso, statuspage, maintenance, migrate, migrator, monitor, serverops, settings, uploads
 from .runner import explain_ssh as runner_explain, popen, q, run, who
 
 # CODERUNNER_TOKEN pins the launch token (token mode); otherwise a fresh one per launch.
@@ -415,6 +415,40 @@ def api_fleet_adopt(qs, body):
     job = fleet.start_adopt(str(body.get('id', '')), body.get('confirm'))
     audit('fleet-adopt', str(body.get('id', '')))
     return {'job': job}
+
+
+# ----------------------------------------------------------------------- ssh keys
+@route('GET', '/api/sshkeys', role='super_admin')
+def api_sshkeys(qs, body):
+    """Saved SSH keys (public half, fingerprint, servers using each); private keys are never returned."""
+    return {'keys': sshkeys.list_keys()}
+
+
+@route('POST', '/api/sshkeys/generate', role='super_admin')
+def api_sshkeys_generate(qs, body):
+    """Generate a new ed25519 key pair {name}; returns the public key to install on servers."""
+    browser_only()
+    out = sshkeys.generate(body.get('name'))
+    audit('sshkey-generate', out['name'], out['fingerprint'])
+    return out
+
+
+@route('POST', '/api/sshkeys/add', role='super_admin')
+def api_sshkeys_add(qs, body):
+    """Save an existing private key {name, private} (stored encrypted, no passphrase)."""
+    browser_only()
+    out = sshkeys.add(body.get('name'), body.get('private'))
+    audit('sshkey-add', out['name'], out['fingerprint'])
+    return out
+
+
+@route('POST', '/api/sshkeys/delete', role='super_admin')
+def api_sshkeys_delete(qs, body):
+    """Delete a saved SSH key {id} (refused while a server uses it)."""
+    browser_only()
+    sshkeys.delete(str(body.get('id', '')))
+    audit('sshkey-delete', str(body.get('id', '')))
+    return {'ok': True}
 
 
 # ----------------------------------------------------------------------- sso

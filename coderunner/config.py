@@ -49,6 +49,9 @@ def check_server(c):
     auth = 'password' if c.get('auth') == 'password' else 'key'
     host, user, key = str(c.get('host', '')).strip(), str(c.get('user', '')).strip(), str(c.get('key', '')).strip()
     password = str(c.get('password') or '')
+    key_id = str(c.get('key_id') or '').strip() if auth == 'key' else ''
+    if key_id and not re.match(r'^k[0-9a-f]{6}$', key_id):
+        raise ValueError('SSH key id looks wrong')
     if key and (re.search(r'PRIVATE KEY|[\r\n]', key) or len(key) > 300 or re.match(r'^[^\s/\\~]+@\S+\.\S+$', key)):
         raise ValueError('The key setting is the path of the key FILE (for example ~/.ssh/id_ed25519), not the key itself or an e-mail address. Never paste a private key here')
     try:
@@ -62,7 +65,7 @@ def check_server(c):
             raise ValueError('Server host looks wrong')
         if not re.match(r'^[a-z_][a-z0-9_-]*$', user):
             raise ValueError('Server user looks wrong')
-        if auth == 'key' and (not key or key.startswith('-')):
+        if auth == 'key' and not key_id and (not key or key.startswith('-')):
             raise ValueError('SSH key path looks wrong')
         if auth == 'password' and not password:
             raise ValueError('Type the SSH password')
@@ -70,8 +73,11 @@ def check_server(c):
     for d in doms:
         if not HOST_RE.match(d):
             raise ValueError('Bad domain: ' + d)
-    return {'mode': mode, 'auth': auth, 'host': host, 'port': port if mode == 'ssh' else 22, 'user': user, 'key': key if auth == 'key' else '',
-            'password': password if auth == 'password' else '', 'domains': doms}
+    out = {'mode': mode, 'auth': auth, 'host': host, 'port': port if mode == 'ssh' else 22, 'user': user, 'key': '' if key_id or auth != 'key' else key,
+           'password': password if auth == 'password' else '', 'domains': doms}
+    if key_id:
+        out['key_id'] = key_id
+    return out
 
 
 def resolve_server(c):

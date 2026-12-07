@@ -1,15 +1,17 @@
 // Fleet: every server in one list, side by side health, switch the one being managed, and adopt a fresh server.
-import { h, fill, Button, Badge, Card, Table, EmptyState, Alert, PageHeader, Field, Input, Select, Console, Skeleton, confirmDialog, openModal, toast } from '../kit.js';
+import { h, fill, Button, Badge, Card, Table, EmptyState, Alert, PageHeader, Field, Input, Select, Segmented, Textarea, Console, Skeleton, confirmDialog, openModal, showText, toast } from '../kit.js';
 import { api } from '../api.js';
 import { attempt, watchJob } from '../util.js';
 
 export function FleetPage() {
   const body = h('div', { class: 'space-y-6' }, Skeleton(4));
   let rows = [];
+  let keys = [];
 
   async function load() {
     try {
-      const [list, ov] = await Promise.all([api('/api/fleet'), api('/api/fleet/overview')]);
+      const [list, ov, kl] = await Promise.all([api('/api/fleet'), api('/api/fleet/overview'), api('/api/sshkeys')]);
+      keys = kl.keys;
       rows = list.servers.map((s) => Object.assign({}, s, ov.servers.find((o) => o.id === s.id) || {}, { mine: s.id === list.selected }));
       draw();
     } catch (e) { fill(body, Alert({ tone: 'bad', title: 'Could not load the servers' }, e.message)); }
@@ -30,13 +32,53 @@ export function FleetPage() {
   function edit(s) {
     const f = { name: Input({ value: s ? s.name : '', placeholder: 'web-1' }), host: Input({ value: s ? s.host : '', placeholder: 'server.example.com', mono: true }), user: Input({ value: s ? s.user : 'root', mono: true }),
       port: Input({ type: 'number', value: String(s ? s.port : 22) }), auth: Select({ value: s ? s.auth : 'key', options: [{ value: 'key', label: 'SSH key' }, { value: 'password', label: 'Password' }] }),
-      key: Input({ value: s ? s.key : '~/.ssh/id_ed25519', mono: true }), pw: Input({ type: 'password', placeholder: s && s.hasPassword ? 'saved - leave empty to keep' : '', autocomplete: 'off' }) };
+      keyId: Select({ value: s && s.key_id ? s.key_id : (keys.length && !s ? keys[0].id : ''), options: keys.map((k) => ({ value: k.id, label: `${k.name} (${k.fingerprint.slice(7, 19)})` })).concat([{ value: '', label: 'A key file on the Shiplane host (path)' }]) }),
+      key: Input({ value: s && s.key ? s.key : '~/.ssh/id_ed25519', mono: true }), pw: Input({ type: 'password', placeholder: s && s.hasPassword ? 'saved - leave empty to keep' : '', autocomplete: 'off' }) };
     const m = openModal({ title: s ? `Edit ${s.name}` : 'Add a server', body: h('div', { class: 'grid gap-4 sm:grid-cols-2' }, Field({ label: 'Name' }, f.name), Field({ label: 'Host' }, f.host), Field({ label: 'User' }, f.user), Field({ label: 'SSH port' }, f.port),
-      Field({ label: 'Sign in with' }, f.auth), Field({ label: 'SSH key path' }, f.key), Field({ label: 'Password' }, f.pw)),
+      Field({ label: 'Sign in with' }, f.auth), Field({ label: 'SSH key', hint: 'Keys you saved below. The server must have its public key in ~/.ssh/authorized_keys.' }, f.keyId),
+      Field({ label: 'SSH key path', hint: 'Only when "key file" is picked above.' }, f.key), Field({ label: 'Password' }, f.pw)),
       actions: [Button({ label: 'Save', variant: 'primary', onClick: async () => {
-        const r = await attempt(api('/api/fleet/save', { id: s ? s.id : undefined, name: f.name.value, host: f.host.value, user: f.user.value, port: Number(f.port.value), auth: f.auth.value, key: f.key.value, password: f.pw.value }), 'Saved');
+        const r = await attempt(api('/api/fleet/save', { id: s ? s.id : undefined, name: f.name.value, host: f.host.value, user: f.user.value, port: Number(f.port.value), auth: f.auth.value, key_id: f.keyId.value || undefined, key: f.keyId.value ? '' : f.key.value, password: f.pw.value }), 'Saved');
         if (r) { m.close(); await load(); }
       } })] });
+  }
+
+  function addKey() {
+    const name = Input({ placeholder: 'my-laptop' });
+    const priv = Textarea({ rows: 8, placeholder: '-----BEGIN OPENSSH PRIVATE KEY-----' });
+    const file = h('input', { type: 'file', class: 'text-sm', onChange: async (e) => { const fl = e.target.files[0]; if (fl) { priv.value = await fl.text(); if (!name.value) name.value = fl.name.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 40); } } });
+    const paste = h('div', { class: 'space-y-3', hidden: true }, Field({ label: 'Private key', hint: 'Paste it, or pick the file (for example ~/.ssh/id_ed25519, not the .pub). Stored encrypted and never shown again. Keys with a passphrase are refused.' }, priv), file);
+    const help = h('p', { class: 'text-sm text-muted' }, 'Shiplane makes a new ed25519 key pair. You then add its public key to each server (the install command is shown), or paste it in your cloud console when creating a server: Hetzner (Security > SSH keys), DigitalOcean (Settings > Security), AWS (EC2 > Key pairs > Import), Oracle (Add SSH keys when creating the instance).');
+    let mode = 'generate';
+    const seg = Segmented({ value: mode, options: [{ value: 'generate', label: 'Generate new' }, { value: 'paste', label: 'Paste or upload' }], onChange: (v) => { mode = v; paste.hidden = v !== 'paste'; help.hidden = v === 'paste'; } });
+    const m = openModal({ title: 'Add an SSH key', body: h('div', { class: 'space-y-4' }, seg, Field({ label: 'Name' }, name), help, paste),
+      actions: [Button({ label: 'Save key', variant: 'primary', onClick: async () => {
+        const r = await attempt(mode === 'generate' ? api('/api/sshkeys/generate', { name: name.value }) : api('/api/sshkeys/add', { name: name.value, private: priv.value }), 'Key saved');
+        if (!r) return;
+        m.close();
+        showKey(r);
+        await load();
+      } })] });
+  }
+
+  const showKey = (k) => showText({ title: `Public key: ${k.name}`, description: 'Run this on the server as the SSH user (or paste the key line into your cloud console):', text: k.install });
+
+  function keysCard() {
+    return Card({ title: 'SSH keys', subtitle: 'Keys Shiplane signs in with. Private keys are stored encrypted on the Shiplane host and are never shown again.',
+      actions: Button({ label: 'Add a key', icon: 'plus', size: 'sm', onClick: addKey }), bodyClass: '' },
+      Table({
+        columns: [
+          { label: 'Key', render: (k) => h('div', {}, h('div', { class: 'font-medium' }, k.name), h('div', { class: 'font-mono text-xs text-muted' }, `${k.type} ${k.fingerprint}`)) },
+          { label: 'Used by', class: 'text-muted', render: (k) => (k.usedBy.length ? k.usedBy.join(', ') : '-') },
+          { label: '', class: 'text-right', render: (k) => h('div', { class: 'flex justify-end gap-2' },
+            Button({ label: 'Public key', icon: 'copy', size: 'sm', onClick: () => showKey(k) }),
+            Button({ icon: 'trash', iconOnly: true, size: 'sm', variant: 'ghost', title: 'Delete key', onClick: async () => {
+              const c = await confirmDialog({ title: `Delete ${k.name}?`, message: 'The private key is erased from Shiplane. Servers keep the public key until you remove it there.', confirmLabel: 'Delete', requireText: k.name });
+              if (c.confirmed && await attempt(api('/api/sshkeys/delete', { id: k.id }), 'Deleted')) await load();
+            } })) },
+        ],
+        rows: keys, empty: EmptyState({ icon: 'lock', title: 'No saved keys', body: 'Generate one here, or paste a key you already use.' }),
+      }));
   }
 
   const pct = (v) => (v == null ? '-' : `${v}%`);
@@ -66,6 +108,7 @@ export function FleetPage() {
           ],
           rows, empty: EmptyState({ icon: 'server', title: 'No servers yet', body: 'Add one to start.' }),
         })),
+      keysCard(),
       rows.some((s) => s.problems && s.problems.length > 1) ? Alert({ tone: 'warn', title: 'Some servers need attention' }, rows.filter((s) => s.problems && s.problems.length).map((s) => `${s.name}: ${s.problems.join(', ')}`).join(' | ')) : null);
   }
   load();

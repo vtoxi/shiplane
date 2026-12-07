@@ -63,6 +63,9 @@ def command(cfg, remote):
     if cfg.get('auth') == 'password':
         auth = ['-o', 'PreferredAuthentications=password,keyboard-interactive', '-o', 'PubkeyAuthentication=no',
                 '-o', 'NumberOfPasswordPrompts=1']
+    elif cfg.get('key_id'):
+        from . import sshkeys
+        auth = ['-i', sshkeys.key_file(cfg['key_id']), '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes']
     else:
         key = os.path.expanduser(cfg['key'])
         if not os.path.isfile(key):

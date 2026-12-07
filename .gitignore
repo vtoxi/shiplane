@@ -3,6 +3,8 @@ server.json
 cloudflare.json
 dnsproviders.json
 fleet.json
+keys.json
+.vault-key
 hetzner.json
 data/
 .env

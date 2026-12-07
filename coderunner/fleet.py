@@ -98,6 +98,10 @@ def save(body):
     c = dict(body, mode='ssh')
     if old and c.get('auth') == 'password' and not c.get('password') and (c.get('host'), c.get('user')) == (old.get('host'), old.get('user')):
         c['password'] = old.get('password', '')
+    if c.get('auth') != 'password' and c.get('key_id'):
+        from . import sshkeys
+        if not sshkeys.exists(c['key_id']):
+            raise ValueError('Pick one of the saved SSH keys')
     entry = dict(config.check_server(c), name=name, id=old['id'] if old else 's' + secrets.token_hex(3))
     if not old:
         if len(d['servers']) >= MAX_SERVERS:
