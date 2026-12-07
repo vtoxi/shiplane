@@ -161,7 +161,10 @@ def _health(s):
 
 def _probe(entry):
     cfg = {k: v for k, v in entry.items() if k not in ('id', 'name')}
-    rc, out = run(cfg, 'bash -s', inp=script('fleet_probe.sh').encode(), timeout=25)
+    try:
+        rc, out = run(cfg, 'bash -s', inp=script('fleet_probe.sh').encode(), timeout=25)
+    except (OSError, RuntimeError) as e:            # e.g. a missing key file: one bad entry must not break the whole list
+        rc, out = 1, str(e)
     if rc or 'load=' not in out:
         return {'id': entry['id'], 'name': entry['name'], 'ok': False, 'error': (out.strip()[-200:] or 'could not connect'), 'problems': ['unreachable']}
     info = parse_probe(out)
@@ -172,8 +175,9 @@ def overview():
     d = _load()
     if not d['servers']:
         return []
+    live = lambda s: dict(config.load_server(), id=s['id'], name=s['name']) if s['id'] == d['active'] else s   # the default may have changed in Settings since it was listed
     with concurrent.futures.ThreadPoolExecutor(min(8, len(d['servers']))) as ex:
-        rows = list(ex.map(_probe, d['servers']))
+        rows = list(ex.map(_probe, [live(s) for s in d['servers']]))
     for r in rows:
         r['active'] = r['id'] == d['active']
     return rows

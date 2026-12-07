@@ -137,6 +137,14 @@ def test_overview_reports_health_and_unreachable_servers():
     bad = rows['main.example.com']
     assert bad['active'] and set(bad['problems']) == {'disk 93% full', '2 failed services', 'not set up for deploys yet (Adopt)'}
 
+    def broken_run(cfg, remote, inp=None, timeout=60):                                    # a missing key file raises before ssh runs
+        if cfg['host'] == 'db1.example.com':
+            raise RuntimeError('SSH key not found: x')
+        return 0, PROBE_OK
+    fleet.run = broken_run
+    rows = {r['name']: r for r in fleet.overview()}
+    assert rows['web-1']['ok'] and not rows['db-1']['ok'] and 'key not found' in rows['db-1']['error']
+
 
 def test_probe_parsing_is_defensive():
     assert fleet.parse_probe('garbage\nload=abc\n')['load'] is None and fleet.parse_probe('')['sites'] is None
