@@ -10,7 +10,7 @@ export function FleetPage() {
   async function load() {
     try {
       const [list, ov] = await Promise.all([api('/api/fleet'), api('/api/fleet/overview')]);
-      rows = list.servers.map((s) => Object.assign({}, s, ov.servers.find((o) => o.id === s.id) || {}));
+      rows = list.servers.map((s) => Object.assign({}, s, ov.servers.find((o) => o.id === s.id) || {}, { mine: s.id === list.selected }));
       draw();
     } catch (e) { fill(body, Alert({ tone: 'bad', title: 'Could not load the servers' }, e.message)); }
   }
@@ -42,17 +42,21 @@ export function FleetPage() {
   const pct = (v) => (v == null ? '-' : `${v}%`);
   function draw() {
     fill(body,
-      Card({ title: 'Servers', subtitle: 'The active server is the one every other page manages, and the one uptime checks, backups and auto-heal follow. Switching resets the uptime history.',
+      Card({ title: 'Servers', subtitle: 'Manage picks the server every other page shows for you only; other people keep theirs. The default server is what everyone else sees, and what uptime checks, backups and auto-heal follow (changing it resets the uptime history).',
         actions: Button({ label: 'Add a server', icon: 'plus', variant: 'primary', size: 'sm', onClick: () => edit(null) }), bodyClass: '' },
         Table({
           columns: [
-            { label: 'Server', render: (s) => h('div', {}, h('div', { class: 'font-medium' }, s.name, s.active ? Badge('active', 'ok') : null), h('div', { class: 'font-mono text-xs text-muted' }, `${s.user || ''}@${s.host || 'this computer'}`)) },
+            { label: 'Server', render: (s) => h('div', {}, h('div', { class: 'font-medium' }, s.name, s.mine ? Badge('managing', 'ok') : null, s.active ? Badge('default') : null), h('div', { class: 'font-mono text-xs text-muted' }, `${s.user || ''}@${s.host || 'this computer'}`)) },
             { label: 'Status', render: (s) => (s.ok === false ? Badge('unreachable', 'bad') : s.problems && s.problems.length ? Badge(s.problems[0], 'warn') : Badge('healthy', 'ok')) },
             { label: 'Sites', class: 'text-muted', render: (s) => (s.sites == null ? '-' : s.sites) },
             { label: 'Memory', class: 'text-muted', render: (s) => pct(s.mem) },
             { label: 'Disk', class: 'text-muted', render: (s) => pct(s.disk) },
             { label: '', class: 'text-right', render: (s) => h('div', { class: 'flex flex-wrap justify-end gap-2' },
-              s.active ? null : Button({ label: 'Manage', size: 'sm', onClick: async () => { if (await attempt(api('/api/fleet/activate', { id: s.id }), `Now managing ${s.name}`)) { await load(); location.hash = '#/sites'; } } }),
+              s.mine ? null : Button({ label: 'Manage', size: 'sm', onClick: async () => { if (await attempt(api('/api/fleet/select', { id: s.id }), `Now managing ${s.name}`)) { location.hash = '#/sites'; location.reload(); } } }),
+              s.active ? null : Button({ label: 'Make default', size: 'sm', variant: 'ghost', onClick: async () => {
+                const c = await confirmDialog({ title: `Make ${s.name} the default?`, message: 'Everyone without their own pick will manage this server, and uptime checks, backups and auto-heal will follow it.', confirmLabel: 'Make default' });
+                if (c.confirmed && await attempt(api('/api/fleet/activate', { id: s.id }), `${s.name} is the default`)) await load();
+              } }),
               s.ok !== false && s.caddy === false ? Button({ label: 'Prepare', size: 'sm', variant: 'primary', onClick: () => adopt(s) }) : null,
               Button({ label: 'Edit', size: 'sm', variant: 'ghost', onClick: () => edit(s) }),
               s.active ? null : Button({ icon: 'trash', iconOnly: true, size: 'sm', variant: 'ghost', title: 'Remove from the list', onClick: async () => {

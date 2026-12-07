@@ -55,9 +55,35 @@ def _public(s, active):
     return dict(out, id=s['id'], name=s['name'], active=s['id'] == active)
 
 
-def list_servers():
+def list_servers(who=''):
     d = _load()
-    return {'servers': [_public(s, d['active']) for s in d['servers']], 'active': d['active']}
+    return {'servers': [_public(s, d['active']) for s in d['servers']], 'active': d['active'], 'selected': selected_id(who, d)}
+
+
+def selected_id(who, d=None):
+    """The server this person manages: their own pick if it still exists, else the shared default (active)."""
+    d = d or _load()
+    sid = d.get('choice', {}).get(who, '')
+    return sid if any(s['id'] == sid for s in d['servers']) else d['active']
+
+
+def selected_cfg(who):
+    """Connection for this person's pick, or None when it is the default (callers then use server.json)."""
+    d = _load()
+    sid = selected_id(who, d)
+    if sid == d['active']:
+        return None
+    s = _find(d, sid)
+    return {k: v for k, v in s.items() if k not in ('id', 'name')}
+
+
+def select(who, sid):
+    """Remember which server this person manages; other people and the background checks are not affected."""
+    d = _load()
+    s = _find(d, sid)
+    d.setdefault('choice', {})[who] = sid
+    _save(d)
+    return _public(s, d['active'])
 
 
 def save(body):
@@ -96,6 +122,7 @@ def delete(sid):
     if d['active'] == sid:
         raise ValueError('This is the server being managed now. Switch to another one first.')
     d['servers'].remove(s)
+    d['choice'] = {k: v for k, v in d.get('choice', {}).items() if v != sid}
     _save(d)
 
 

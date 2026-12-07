@@ -127,9 +127,24 @@ function buildShell() {
   const account = loginMode ? h('div', { class: 'flex items-center justify-between gap-2 border-t border-line px-3 py-2.5' },
     h('div', { class: 'min-w-0' }, h('p', { class: 'truncate text-xs font-medium' }, store.session.me.email), h('p', { class: 'text-xs capitalize text-muted' }, store.session.me.role.replace('_', ' '))), signOut) : null;
   const dock = MigrationDock();
+  // Super admins with more than one server pick which one these pages manage (their own choice; others are not affected).
+  function ServerPicker() {
+    const box = h('div', { class: 'hidden border-b border-line px-3 py-2' });
+    if (!can('super_admin')) return box;
+    api('/api/fleet').then((f) => {
+      if (f.servers.length < 2) return;
+      const sel = h('select', { class: 'input w-full text-sm', 'aria-label': 'Server to manage', onChange: async () => {
+        try { await api('/api/fleet/select', { id: sel.value }); location.reload(); } catch (e) { toast(e.message, { tone: 'bad' }); sel.value = f.selected; }
+      } }, ...f.servers.map((s) => h('option', { value: s.id }, s.name + (s.active ? ' (default)' : ''))));
+      sel.value = f.selected;
+      box.append(h('label', { class: 'mb-1 block text-xs text-muted' }, 'Server'), sel);
+      box.classList.remove('hidden');
+    }).catch(() => {});
+    return box;
+  }
   const topDock = MigrationDock({ compact: true });
   const side = h('aside', { id: 'sidebar', class: 'fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-line bg-surface lg:flex' },
-    h('div', { class: 'flex h-14 items-center border-b border-line px-3' }, Brand()), nav, dock, account,
+    h('div', { class: 'flex h-14 items-center border-b border-line px-3' }, Brand()), ServerPicker(), nav, dock, account,
     h('div', { class: 'flex items-center justify-between gap-2 border-t border-line p-3' },
       h('div', { class: 'flex min-w-0 items-center gap-2.5' }, dot, conn), themeBtn));
   const backdrop = h('div', { class: 'fixed inset-0 z-30 hidden bg-black/40 lg:hidden', onClick: () => toggleNav(false) });

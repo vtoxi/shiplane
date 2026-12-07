@@ -146,7 +146,8 @@ SITE
 if ! CHECK=$(sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
   echo "Caddy config invalid. Caddy says:"
   echo "$CHECK" | tail -n 15 | sed 's/^/    /'
-  OTHER=$(sudo grep -lF -- "$DOMAIN" /etc/caddy/sites/*.caddy /etc/caddy/Caddyfile 2>/dev/null | grep -v "^$SITEF\$" || true)
+  RE="(^|[[:space:],/])$(printf '%s' "$DOMAIN" | sed 's/[.]/\\./g')([[:space:],:{]|$)"   # the whole address: sub.DOMAIN sites are not conflicts
+  OTHER=$(sudo grep -lE -- "$RE" /etc/caddy/sites/*.caddy /etc/caddy/Caddyfile 2>/dev/null | grep -v "^$SITEF\$" || true)
   if [ -n "$OTHER" ]; then
     echo "Other Caddy files that also mention $DOMAIN (a site defined twice makes the config invalid; remove or edit the old one):"
     echo "$OTHER" | sed 's/^/    /'
@@ -206,7 +207,8 @@ def pack():
 
 
 PREFLIGHT = r'''DOMAIN=__DOMAIN__
-sudo grep -lF -- "$DOMAIN" /etc/caddy/sites/*.caddy /etc/caddy/Caddyfile 2>/dev/null | grep -v '/coderunner\.caddy$' | sed 's/^/CONFLICT /' || true
+RE="(^|[[:space:],/])$(printf '%s' "$DOMAIN" | sed 's/[.]/\\./g')([[:space:],:{]|$)"   # the whole address: sub.DOMAIN sites are not conflicts
+sudo grep -lE -- "$RE" /etc/caddy/sites/*.caddy /etc/caddy/Caddyfile 2>/dev/null | grep -v '/coderunner\.caddy$' | sed 's/^/CONFLICT /' || true
 '''
 
 

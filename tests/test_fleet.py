@@ -48,7 +48,7 @@ def test_the_first_server_added_becomes_the_active_one():
     for f in ('fleet.json', 'server.json'):
         if os.path.exists(os.path.join(CONF, f)):
             os.remove(os.path.join(CONF, f))
-    assert fleet.list_servers() == {'servers': [], 'active': ''}
+    assert fleet.list_servers() == {'servers': [], 'active': '', 'selected': ''}
     a = fleet.save(KEYED)
     assert a['active'] and config.load_server()['host'] == 'web1.example.com'
     assert not fleet.save(PWD)['active']                                                   # later ones wait for "Manage"
@@ -93,6 +93,23 @@ def test_delete_and_activate():
     assert [s['id'] for s in fleet.list_servers()['servers']] == [b['id']]
     raises(lambda: fleet.delete('missing'), 'no such server')
     raises(lambda: fleet.activate('missing'), 'no such server')
+
+
+def test_each_person_picks_their_own_server_without_moving_anyone_else():
+    reset()
+    first = fleet.list_servers()['active']
+    b = fleet.save(KEYED)
+    assert fleet.selected_cfg('u1:a@x') is None and fleet.list_servers('u1:a@x')['selected'] == first    # no pick yet: the default
+    fleet.select('u1:a@x', b['id'])
+    assert fleet.selected_cfg('u1:a@x')['host'] == 'web1.example.com' and fleet.list_servers('u1:a@x')['selected'] == b['id']
+    assert fleet.selected_cfg('u2:b@x') is None and config.load_server()['host'] == 'main.example.com'   # others and background work keep the default
+    assert 'id' not in fleet.selected_cfg('u1:a@x')
+    raises(lambda: fleet.select('u1:a@x', 'missing'), 'no such server')
+    fleet.activate(b['id'])
+    assert fleet.selected_cfg('u1:a@x') is None                                                          # their pick is now the default
+    fleet.activate(first)
+    fleet.delete(b['id'])
+    assert fleet.list_servers('u1:a@x')['selected'] == first and 'u1:a@x' not in json.load(open(os.path.join(CONF, 'fleet.json'))).get('choice', {})
 
 
 def test_editing_the_active_server_updates_server_json():

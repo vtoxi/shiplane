@@ -61,7 +61,20 @@ def route(method, path, role=None, public=False):
     return deco
 
 
+def picker():
+    """Who is choosing a server: one entry per account (token mode has a single owner)."""
+    u = getattr(ctx, 'user', None) or {}
+    return 'u%s:%s' % (u['id'], u.get('email', '')) if u.get('id') else 'owner'
+
+
 def cfg():
+    """The server this request manages: a super admin's own pick (All servers page), else the shared default in server.json.
+    Background work (uptime, backups, auto-heal) has no signed-in user, so it always follows the default."""
+    u = getattr(ctx, 'user', None)
+    if u and u.get('role') == 'super_admin' and not getattr(ctx, 'via_key', False):
+        pick = fleet.selected_cfg(picker())
+        if pick:
+            return dict(config.DEFAULT_SERVER, **pick)
     return config.load_server()
 
 
@@ -356,7 +369,15 @@ def api_db_verify(qs, body):
 # ----------------------------------------------------------------------- fleet
 @route('GET', '/api/fleet', role='super_admin')
 def api_fleet(qs, body):
-    return fleet.list_servers()
+    return fleet.list_servers(picker())
+
+
+@route('POST', '/api/fleet/select', role='super_admin')
+def api_fleet_select(qs, body):
+    browser_only()
+    out = fleet.select(picker(), str(body.get('id', '')))
+    audit('fleet-select', out['name'], out['host'])
+    return out
 
 
 @route('GET', '/api/fleet/overview', role='super_admin')
