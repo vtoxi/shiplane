@@ -55,7 +55,8 @@ def _keygen(*args):
         p = subprocess.run(['ssh-keygen'] + list(args), capture_output=True, timeout=30, creationflags=NOWIN, stdin=subprocess.DEVNULL)
     except FileNotFoundError:
         raise RuntimeError('ssh-keygen is not installed on the Shiplane host (install OpenSSH)')
-    return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace')
+    out = (p.stdout or b'') + (p.stderr or b'')
+    return p.returncode, out.decode('utf-8', 'replace') if isinstance(out, bytes) else out
 
 
 def _check_name(keys, name):
