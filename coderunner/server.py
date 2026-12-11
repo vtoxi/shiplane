@@ -2099,6 +2099,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if login_mode or ctx.user:
                 return self.static('index.html')
             return self.reply(NEED_LINK, 401, 'text/html')
+        if u.path == '/ads.txt':         # optional, per install: the data folder's ads.txt (proves who owns the domain to ad networks)
+            try:
+                with open(os.path.join(config.DATA, 'ads.txt'), encoding='utf-8') as f:
+                    return self.reply(f.read(), 200, 'text/plain')
+            except (OSError, ValueError):
+                return self.reply({'error': 'not found'}, 404)
         if u.path.startswith('/static/'):
             rel = u.path[len('/static/'):]
             if (not login_mode or rel == 'manual.md') and not ctx.user:   # the sign-in page needs the app files; the manual needs sign-in
