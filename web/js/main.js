@@ -5,6 +5,7 @@ import { route, start } from './router.js';
 import { store, subscribe, loadSession, refresh, startPolling } from './store.js';
 import { setTheme } from './util.js';
 import { mountDeployDock } from './deploydock.js';
+import { HomePage } from './pages/home.js';
 import { SitesPage } from './pages/sites.js';
 import { SitePage } from './pages/site.js';
 import { DeployPage } from './pages/deploy.js';
@@ -36,6 +37,7 @@ const can = (role) => RANK[store.session.me.role] >= RANK[role];
 const admin = () => can('admin');
 const superAdmin = () => can('super_admin');
 const SECTIONS = [
+  { id: 'home', label: 'Home', icon: 'home', tabs: [{ path: '/home', label: 'Home' }] },
   { id: 'sites', label: 'Sites', icon: 'sites', tabs: [
     { path: '/sites', label: 'Sites' }, { path: '/deploy', label: 'Deploy', show: admin }, { path: '/migrate', label: 'Migrate', show: admin }] },
   { id: 'databases', label: 'Databases', icon: 'database', tabs: [{ path: '/databases', label: 'Databases', show: admin }] },
@@ -57,7 +59,7 @@ const underPath = (path, p) => path === p || path.startsWith(p + '/');
 const sectionOf = (path) => SECTIONS.find((sec) => sec.tabs.some((t) => underPath(path, t.path)));
 
 function Brand() {
-  return h('a', { href: '#/sites', class: 'flex items-center gap-2.5 px-2' },
+  return h('a', { href: '#/home', class: 'flex items-center gap-2.5 px-2' },
     h('span', { class: 'flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-brand-ink' }, icon('terminal', 'h-4 w-4')),
     h('span', { class: 'text-base font-semibold tracking-tight' }, 'Shiplane'));
 }
@@ -174,7 +176,7 @@ function buildShell() {
     const exact = tabs.find((t) => t.path === path);                 // the bar shows on the section's own pages, not on a site's detail page or a running migration
     if (tabs.length > 1 && exact) { sectionBar.replaceChildren(Tabs({ tabs: tabs.map((t) => ({ id: t.path, label: t.label })), active: exact.path, onChange: (p) => { location.hash = '#' + p; } })); sectionBar.classList.remove('hidden'); } else sectionBar.classList.add('hidden');
     toggleNav(false);
-    document.title = `${({ sites: 'Sites', deploy: 'Deploy', databases: 'Databases', server: 'Server', metrics: 'Metrics', care: 'Server care', apps: 'Apps', maintenance: 'Maintenance', protect: 'Firewall & email', fleet: 'All servers', files: 'Files', terminal: 'Terminal', mail: 'Mail', migrate: 'Migrate', domains: 'Domains', integrations: 'Integrations', dns: 'DNS hosting', activity: 'Activity', users: 'Users', manual: 'Manual', settings: 'Settings' })[path.split('/')[1]] || 'Shiplane'} - Shiplane`;
+    document.title = `${({ home: 'Home', sites: 'Sites', deploy: 'Deploy', databases: 'Databases', server: 'Server', metrics: 'Metrics', care: 'Server care', apps: 'Apps', maintenance: 'Maintenance', protect: 'Firewall & email', fleet: 'All servers', files: 'Files', terminal: 'Terminal', mail: 'Mail', migrate: 'Migrate', domains: 'Domains', integrations: 'Integrations', dns: 'DNS hosting', activity: 'Activity', users: 'Users', manual: 'Manual', settings: 'Settings' })[path.split('/')[1]] || 'Shiplane'} - Shiplane`;
   } };
 }
 
@@ -201,6 +203,7 @@ async function boot() {
   window.addEventListener('keydown', (e) => {
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { const s = document.querySelector('[data-search]'); if (s) { e.preventDefault(); s.focus(); } }
   });
+  route('/home', HomePage);
   route('/sites', SitesPage);
   route('/sites/:name', SitePage);
   route('/deploy', DeployPage);

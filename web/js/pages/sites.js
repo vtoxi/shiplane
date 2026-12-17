@@ -122,11 +122,10 @@ export function SitesPage() {
   const el = h('div', { class: 'space-y-6 animate-fade-up' },
     PageHeader({ title: 'Sites', description: `Everything running on ${store.session ? store.session.server.host || 'this server' : 'the server'}.`,
       actions: [Button({ label: 'Refresh', icon: 'refresh', onClick: () => refresh() }), Button({ label: 'Deploy a site', icon: 'rocket', variant: 'primary', href: '#/deploy' })] }),
-    stats,
-    billing,
     h('section', { class: 'card' },
       h('div', { class: 'flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3' },
         h('div', { class: 'relative w-full sm:w-72' }, h('span', { class: 'pointer-events-none absolute left-3 top-2.5 text-subtle' }, icon('search', 'h-4 w-4')), search), seg),
-      list));
+      list),
+    billing);
   return { el, destroy: () => { unsub(); clearInterval(tm); } };
 }
