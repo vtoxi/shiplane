@@ -43,6 +43,10 @@ def _load():
 def _save(d):
     os.makedirs(config.CONF, exist_ok=True)
     fd = os.open(FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+    except (AttributeError, OSError):
+        pass
     with os.fdopen(fd, 'w', encoding='utf-8') as f:
         json.dump(d, f, indent=2)
 

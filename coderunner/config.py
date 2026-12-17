@@ -92,6 +92,10 @@ def save_server(c):
     data = resolve_server(c)
     os.makedirs(CONF, exist_ok=True)
     fd = os.open(SERVER_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # may hold a password: owner-only
+    try:
+        os.fchmod(fd, 0o600)          # the mode above only applies to a new file; tighten an existing one too
+    except (AttributeError, OSError):
+        pass                          # Windows has no fchmod
     with os.fdopen(fd, 'w', encoding='utf-8') as f:
         json.dump(data, f, indent=2)
 
@@ -112,6 +116,10 @@ def save_cloudflare(c):
     """Write cloudflare.json (owner-only: it holds the API token)."""
     os.makedirs(CONF, exist_ok=True)
     fd = os.open(CF_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+    except (AttributeError, OSError):
+        pass
     with os.fdopen(fd, 'w', encoding='utf-8') as f:
         json.dump({k: c[k] for k in ('api_token', 'account_id', 'tunnel_id')}, f, indent=2)
 
