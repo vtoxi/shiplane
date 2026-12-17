@@ -306,9 +306,13 @@ def test_10_outgoing_mail_is_signed_with_dkim():
     sh('postfix', 'reload')
     time.sleep(1)
     submit('alice@' + DOMAIN, 'a-brand-new-pass-9', 'alice@' + DOMAIN, 'friend@unreachable-example.invalid', 'please sign me')
-    time.sleep(2)
-    q = sh('postqueue', '-j').stdout.splitlines()
-    ids = [__import__('json').loads(l)['queue_id'] for l in q if 'unreachable-example.invalid' in l]
+    ids = []
+    for _ in range(30):                                                                                                 # the queue can take a while to show it on a busy runner
+        time.sleep(1)
+        q = sh('postqueue', '-j').stdout.splitlines()
+        ids = [__import__('json').loads(l)['queue_id'] for l in q if 'unreachable-example.invalid' in l]
+        if ids:
+            break
     assert ids, 'the outgoing message is not in the queue'
     raw = sh('postcat', '-q', ids[0]).stdout
     assert 'DKIM-Signature:' in raw and 'd=test.example' in raw and 's=mail' in raw, raw[:600]                          # signed for the sending domain with its selector
