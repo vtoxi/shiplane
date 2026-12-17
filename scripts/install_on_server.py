@@ -252,7 +252,8 @@ def preflight(cfg, domain, direct_https, resolve=socket.gethostbyname, reach=Non
 
 def check_public(domain, tries=6, delay=5, fetch=None):
     """(ok, message): does https://domain answer with the app from outside? A fresh certificate can take a few seconds."""
-    fetch = fetch or (lambda url: urllib.request.urlopen(url, timeout=10).read().decode('utf-8', 'replace'))
+    # Cloudflare answers 403 to urllib's default "Python-urllib" User-Agent, which looked like an outage: identify ourselves
+    fetch = fetch or (lambda url: urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Shiplane-installer/1.0'}), timeout=10).read().decode('utf-8', 'replace'))
     err = ''
     for i in range(tries):
         try:

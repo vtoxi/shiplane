@@ -238,8 +238,13 @@ export function SitePage({ params, query }) {
       toast(res.ok ? `${to.value} is updated` : 'Failed or rolled back: read the log', { tone: res.ok ? 'ok' : 'bad' });
       await refresh({ quiet: true });
     } });
-    return Card({ title: 'Promote to production', subtitle: 'Use this site as staging: test it here, then make another site of the same type serve the same release.' },
+    const card = Card({ title: 'Promote to production', subtitle: 'Use this site as staging: test it here, then make another site of the same type serve the same release.' },
       h('div', { class: 'flex flex-col gap-3 sm:flex-row sm:items-end' }, h('div', { class: 'min-w-0 flex-1' }, Field({ label: 'Production site' }, to)), go));
+    // Most sites ARE production, so this stays folded away unless the site looks like a staging copy.
+    const staging = /(^|[-_.])(stag(e|ing)|dev|test|preview|beta|qa)([-_.]|$)/i.test(s.name + ' ' + s.hostname);
+    return h('details', { class: 'group', open: staging },
+      h('summary', { class: 'flex cursor-pointer list-none items-center gap-2 px-1 text-sm text-muted hover:text-ink' }, icon('chevron', 'h-3 w-3 transition-transform group-open:rotate-90'), 'Staging workflow (advanced): promote this site to another'),
+      h('div', { class: 'mt-3' }, card));
   }
 
   function manage(s) {
@@ -253,7 +258,6 @@ export function SitePage({ params, query }) {
           s.service === 'active' ? Button({ label: 'Stop', icon: 'stop', onClick: async () => { const c = await confirmDialog({ title: `Stop ${s.name}?`, message: 'The site goes offline until you start it again.', confirmLabel: 'Stop', tone: 'primary' }); if (c.confirmed) action(s, 'stop', {}, 'Stopped'); } })
             : Button({ label: 'Start', icon: 'play', variant: 'primary', onClick: () => action(s, 'start', {}, 'Started') })) : null),
       s.has_service && s.type !== 'docker' ? runCard(s) : null,
-      Card({ title: 'Redeploy', subtitle: 'Upload a new build. The previous release is kept for rollback.' }, Button({ label: 'Redeploy this site', icon: 'rocket', variant: 'primary', href: `#/deploy?site=${s.name}` })),
       h('section', { class: 'card border-bad/40' },
         h('div', { class: 'card-header' }, h('div', {}, h('h2', { class: 'text-sm text-bad' }, 'Danger zone'), h('p', { class: 'mt-0.5 text-xs text-muted' }, 'Deleting removes the site, its files and its service. "Delete everything" also removes its database, backups, Git connection and scheduled tasks.'))),
         h('div', { class: 'card-body' }, Button({ label: 'Delete this site', icon: 'trash', variant: 'danger-soft', onClick: async () => {
