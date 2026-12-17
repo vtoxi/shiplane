@@ -25,7 +25,7 @@ import traceback
 import time
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, mcp_core, activity, backupupload, domaincheck, files, mail, terminal, alerts, apikeys, appaddress, apps, care, caredetail, gitdeploy, gitproviders, heal, mailtpl, metricslog, perf, watch, auth, backups, billing, cloudflare, config, dbengines, dnsproviders, wildcard, dbops, deploy, dns, emailcheck, firewall, fleet, sshkeys, sso, statuspage, maintenance, migrate, migrator, monitor, serverops, settings, uploads
+from . import __version__, mcp_core, activity, backupupload, domaincheck, files, mail, terminal, alerts, apikeys, appaddress, apps, care, caredetail, gitdeploy, gitproviders, heal, mailtpl, metricslog, perf, watch, auth, backups, billing, cloudflare, config, dbengines, dnsproviders, wildcard, dbops, deploy, dns, emailcheck, firewall, fleet, sshkeys, clouds, sso, statuspage, maintenance, migrate, migrator, monitor, serverops, settings, uploads
 from .runner import explain_ssh as runner_explain, popen, q, run, who
 
 # CODERUNNER_TOKEN pins the launch token (token mode); otherwise a fresh one per launch.
@@ -448,6 +448,37 @@ def api_sshkeys_delete(qs, body):
     browser_only()
     sshkeys.delete(str(body.get('id', '')))
     audit('sshkey-delete', str(body.get('id', '')))
+    return {'ok': True}
+
+
+# ----------------------------------------------------------------------- cloud accounts
+@route('GET', '/api/clouds', role='super_admin')
+def api_clouds(qs, body):
+    """Saved cloud accounts (provider, name; tokens never returned) and the providers that can be added, with help text."""
+    return {'clouds': clouds.list_clouds(), 'providers': clouds.providers()}
+
+
+@route('GET', '/api/clouds/servers', role='super_admin')
+def api_clouds_servers(qs, body):
+    """Live servers (name, ip, status, size) of one cloud account ?id=, to import into the server list."""
+    return {'servers': clouds.servers(qs.get('id', [''])[0])}
+
+
+@route('POST', '/api/clouds/add', role='super_admin')
+def api_clouds_add(qs, body):
+    """Add a cloud account {provider, name, token}; the token is tested first and stored encrypted."""
+    browser_only()
+    out = clouds.add(str(body.get('provider', '')), body.get('name'), body.get('token'))
+    audit('cloud-add', out['name'], out['provider'])
+    return out
+
+
+@route('POST', '/api/clouds/delete', role='super_admin')
+def api_clouds_delete(qs, body):
+    """Remove a cloud account {id}; the token is erased from Shiplane."""
+    browser_only()
+    clouds.delete(str(body.get('id', '')))
+    audit('cloud-delete', str(body.get('id', '')))
     return {'ok': True}
 
 

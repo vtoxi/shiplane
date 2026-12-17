@@ -7,11 +7,13 @@ export function FleetPage() {
   const body = h('div', { class: 'space-y-6' }, Skeleton(4));
   let rows = [];
   let keys = [];
+  let cl = { clouds: [], providers: [] };
 
   async function load() {
     try {
-      const [list, ov, kl] = await Promise.all([api('/api/fleet'), api('/api/fleet/overview'), api('/api/sshkeys')]);
+      const [list, ov, kl, cc] = await Promise.all([api('/api/fleet'), api('/api/fleet/overview'), api('/api/sshkeys'), api('/api/clouds')]);
       keys = kl.keys;
+      cl = cc;
       rows = list.servers.map((s) => Object.assign({}, s, ov.servers.find((o) => o.id === s.id) || {}, { mine: s.id === list.selected }));
       draw();
     } catch (e) { fill(body, Alert({ tone: 'bad', title: 'Could not load the servers' }, e.message)); }
@@ -81,6 +83,43 @@ export function FleetPage() {
       }));
   }
 
+  function addCloud() {
+    const provider = Select({ value: cl.providers[0].id, options: cl.providers.map((p) => ({ value: p.id, label: p.label })) });
+    const name = Input({ placeholder: 'personal' });
+    const token = Input({ type: 'password', placeholder: 'API token', autocomplete: 'off', mono: true });
+    const help = h('p', { class: 'text-sm text-muted' });
+    const sync = () => { help.textContent = cl.providers.find((p) => p.id === provider.value).help; };
+    provider.addEventListener('change', sync); sync();
+    const m = openModal({ title: 'Add a cloud account', body: h('div', { class: 'space-y-4' }, Field({ label: 'Provider' }, provider), Field({ label: 'Name', hint: 'Your label, e.g. the account or project.' }, name), help, Field({ label: 'API token', hint: 'Tested now, then stored encrypted and never shown again.' }, token)),
+      actions: [Button({ label: 'Test and save', variant: 'primary', onClick: async () => {
+        const r = await attempt(api('/api/clouds/add', { provider: provider.value, name: name.value, token: token.value }), 'Account saved');
+        if (r) { m.close(); await load(); }
+      } })] });
+  }
+
+  async function showServers(c) {
+    const r = await attempt(api('/api/clouds/servers?id=' + encodeURIComponent(c.id)));
+    if (r) showText({ title: `Servers in ${c.name}`, description: 'Use the IP when you add a server above.', text: r.servers.length ? r.servers.map((s) => `${s.name}  ${s.ip}  ${s.status}  ${s.size}`).join('\n') : 'No servers in this account.' });
+  }
+
+  function cloudsCard() {
+    return Card({ title: 'Cloud accounts', subtitle: 'Hetzner, DigitalOcean, Vultr, Linode and Cloudflare accounts, as many as you like. Tokens are stored encrypted and never shown again.',
+      actions: Button({ label: 'Add an account', icon: 'plus', size: 'sm', onClick: addCloud }), bodyClass: '' },
+      Table({
+        columns: [
+          { label: 'Account', render: (c) => h('div', { class: 'font-medium' }, c.name) },
+          { label: 'Provider', class: 'text-muted', render: (c) => c.label },
+          { label: '', class: 'text-right', render: (c) => h('div', { class: 'flex justify-end gap-2' },
+            c.provider === 'cloudflare' ? null : Button({ label: 'Servers', icon: 'server', size: 'sm', onClick: () => showServers(c) }),
+            Button({ icon: 'trash', iconOnly: true, size: 'sm', variant: 'ghost', title: 'Remove account', onClick: async () => {
+              const k = await confirmDialog({ title: `Remove ${c.name}?`, message: 'The token is erased from Shiplane. Nothing changes at the provider.', confirmLabel: 'Remove' });
+              if (k.confirmed && await attempt(api('/api/clouds/delete', { id: c.id }), 'Removed')) await load();
+            } })) },
+        ],
+        rows: cl.clouds, empty: EmptyState({ icon: 'cloud', title: 'No cloud accounts', body: 'Add one to list its servers and import them.' }),
+      }));
+  }
+
   const pct = (v) => (v == null ? '-' : `${v}%`);
   function draw() {
     fill(body,
@@ -108,6 +147,7 @@ export function FleetPage() {
           ],
           rows, empty: EmptyState({ icon: 'server', title: 'No servers yet', body: 'Add one to start.' }),
         })),
+      cloudsCard(),
       keysCard(),
       rows.some((s) => s.problems && s.problems.length > 1) ? Alert({ tone: 'warn', title: 'Some servers need attention' }, rows.filter((s) => s.problems && s.problems.length).map((s) => `${s.name}: ${s.problems.join(', ')}`).join(' | ')) : null);
   }

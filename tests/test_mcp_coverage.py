@@ -18,7 +18,7 @@ NOT_EXPOSED = {
     ('POST', '/api/auth/change-password'), ('POST', '/api/auth/2fa/start'), ('POST', '/api/auth/2fa/enable'), ('POST', '/api/auth/2fa/disable'), ('GET', '/api/session'),
     # browser-only on purpose (refuse API keys in server.py): keys, SSO, SSH keys, server list, Terminal, mail install/relay/ports, care undo, MCP switch
     ('POST', '/api/keys/create'), ('POST', '/api/keys/revoke'), ('GET', '/api/keys'), ('POST', '/api/sso'),
-    ('POST', '/api/sshkeys/generate'), ('POST', '/api/sshkeys/add'), ('POST', '/api/sshkeys/delete'),
+    ('POST', '/api/sshkeys/generate'), ('POST', '/api/sshkeys/add'), ('POST', '/api/sshkeys/delete'), ('POST', '/api/clouds/add'), ('POST', '/api/clouds/delete'),
     ('POST', '/api/fleet/select'), ('POST', '/api/fleet/save'), ('POST', '/api/fleet/delete'), ('POST', '/api/fleet/activate'), ('POST', '/api/fleet/adopt'),
     ('POST', '/api/mcp'), ('POST', '/api/mail/install'), ('POST', '/api/mail/relay'), ('POST', '/api/mail/ports'), ('POST', '/api/care/undo'),
     ('GET', '/api/terminal'), ('POST', '/api/terminal/open'), ('POST', '/api/terminal/input'), ('POST', '/api/terminal/resize'), ('POST', '/api/terminal/close'), ('POST', '/api/terminal/settings'),
