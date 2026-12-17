@@ -28,3 +28,7 @@ docs/private/
 .idea/
 .DS_Store
 Thumbs.db
+
+# stray files from a Windows temp path used as a relative name
+CUsers*
+"C*Users*"
