@@ -1,5 +1,5 @@
 // App shell: sidebar navigation, routing, theme toggle, polling.
-import { h, icon, toast, Alert, Meter } from './kit.js';
+import { h, icon, toast, Alert, Meter, Tabs } from './kit.js';
 import { api } from './api.js';
 import { route, start } from './router.js';
 import { store, subscribe, loadSession, refresh, startPolling } from './store.js';
@@ -31,34 +31,30 @@ import { MigrationRunPage } from './pages/migration-run.js';
 
 const RANK = { viewer: 1, admin: 2, super_admin: 3 };
 const can = (role) => RANK[store.session.me.role] >= RANK[role];
-const NAV = [
-  { group: 'Sites', items: [
-    { path: '/sites', label: 'Sites', icon: 'sites' }, { path: '/deploy', label: 'Deploy', icon: 'rocket', show: () => can('admin') },
-    { path: '/databases', label: 'Databases', icon: 'database', show: () => can('admin') },
-    { path: '/apps', label: 'Apps', icon: 'box', show: () => can('admin') }] },
-  { group: 'Server', items: [
-    { path: '/server', label: 'Server', icon: 'server', show: () => can('admin') },
-    { path: '/files', label: 'Files', icon: 'folder', show: () => can('admin') },
-    { path: '/terminal', label: 'Terminal', icon: 'terminal', show: () => can('super_admin') },
-    { path: '/fleet', label: 'All servers', icon: 'cloud', show: () => can('super_admin') },
-    { path: '/metrics', label: 'Metrics', icon: 'activity', show: () => can('admin') },
-    { path: '/care', label: 'Server care', icon: 'shield', show: () => can('admin') },
-    { path: '/maintenance', label: 'Maintenance', icon: 'clock', show: () => can('admin') },
-    { path: '/migrate', label: 'Migrate', icon: 'upload', show: () => can('admin') }] },
-  { group: 'Network', items: [
-    { path: '/domains', label: 'Domains', icon: 'cloud', show: () => can('admin') },
-    { path: '/dns', label: 'DNS hosting', icon: 'globe', show: () => can('super_admin') },
-    { path: '/mail', label: 'Mail', icon: 'link', show: () => can('admin') },
-    { path: '/protect', label: 'Firewall & email', icon: 'shield', show: () => can('admin') }] },
-  { group: 'Workspace', items: [
-    { path: '/integrations', label: 'Integrations', icon: 'link', show: () => can('super_admin') },
-    { path: '/activity', label: 'Activity', icon: 'activity' }, { path: '/users', label: 'Users', icon: 'lock', show: () => store.session.auth === 'login' && can('super_admin') },
-  ] },
+// The sidebar lists only the few areas you live in. Related pages are tabs INSIDE the area (the bar above the page), not more sidebar rows.
+// Every old URL (#/metrics, #/care, #/dns ...) still works: a page belongs to a section and the tab bar simply follows it.
+const admin = () => can('admin');
+const superAdmin = () => can('super_admin');
+const SECTIONS = [
+  { id: 'sites', label: 'Sites', icon: 'sites', tabs: [
+    { path: '/sites', label: 'Sites' }, { path: '/deploy', label: 'Deploy', show: admin }, { path: '/migrate', label: 'Migrate', show: admin }] },
+  { id: 'databases', label: 'Databases', icon: 'database', tabs: [{ path: '/databases', label: 'Databases', show: admin }] },
+  { id: 'apps', label: 'Apps', icon: 'box', tabs: [{ path: '/apps', label: 'Apps', show: admin }] },
+  { id: 'server', label: 'Server', icon: 'server', tabs: [
+    { path: '/server', label: 'Overview', show: admin }, { path: '/metrics', label: 'Metrics', show: admin }, { path: '/care', label: 'Server care', show: admin },
+    { path: '/maintenance', label: 'Maintenance', show: admin }, { path: '/files', label: 'Files', show: admin }, { path: '/terminal', label: 'Terminal', show: superAdmin },
+    { path: '/protect', label: 'Firewall & email', show: admin }, { path: '/fleet', label: 'All servers', show: superAdmin }] },
+  { id: 'domains', label: 'Domains', icon: 'globe', tabs: [
+    { path: '/domains', label: 'Domains', show: admin }, { path: '/dns', label: 'DNS hosting', show: superAdmin }, { path: '/mail', label: 'Mail', show: admin }] },
+  { id: 'activity', label: 'Activity', icon: 'activity', tabs: [{ path: '/activity', label: 'Activity' }] },
+  { id: 'settings', label: 'Settings', icon: 'settings', footer: true, tabs: [
+    { path: '/settings', label: 'Settings' }, { path: '/integrations', label: 'Integrations', show: superAdmin },
+    { path: '/users', label: 'Users', show: () => store.session.auth === 'login' && can('super_admin') }] },
+  { id: 'manual', label: 'Manual', icon: 'book', footer: true, tabs: [{ path: '/manual', label: 'Manual' }] },
 ];
-const PINNED = [{ path: '/manual', label: 'Manual', icon: 'book' }, { path: '/settings', label: 'Settings', icon: 'settings' }];   // always one click away, in the sidebar footer
-const OPEN_KEY = 'nav-open';
-const openGroups = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || '{}'); } catch (e) { return {}; } };
-const rememberGroup = (g, open) => { try { const o = openGroups(); o[g] = open; localStorage.setItem(OPEN_KEY, JSON.stringify(o)); } catch (e) { /* private mode: it just resets */ } };
+const visibleTabs = (sec) => sec.tabs.filter((t) => !t.show || t.show());
+const underPath = (path, p) => path === p || path.startsWith(p + '/');
+const sectionOf = (path) => SECTIONS.find((sec) => sec.tabs.some((t) => underPath(path, t.path)));
 
 function Brand() {
   return h('a', { href: '#/sites', class: 'flex items-center gap-2.5 px-2' },
@@ -115,25 +111,16 @@ function startMigrationWatch(docks) {
 
 function buildShell() {
   const links = [];
-  const groups = [];
-  const nav = h('nav', { class: 'flex-1 space-y-1 overflow-y-auto px-3 py-4', 'aria-label': 'Main' },
-    NAV.map((g, gi) => {
-      const items = g.items.filter((i) => !i.show || i.show());
-      if (!items.length) return null;
-      const saved = openGroups();
-      const open = gi === 0 || saved[g.group] === true;      // the first group is always open; the others remember what you chose
-      const list = h('div', { class: 'space-y-0.5 pb-2' + (open ? '' : ' hidden') },
-        items.map((i) => { const a = h('a', { href: '#' + i.path, class: 'nav-link', 'data-path': i.path }, icon(i.icon, 'h-4 w-4'), i.label); links.push(a); return a; }));
-      if (gi === 0) return h('div', {}, h('p', { class: 'mb-1.5 px-3 text-xs font-medium uppercase tracking-wide text-subtle' }, g.group), list);
-      const chev = icon('chevron', 'h-3 w-3 transition-transform' + (open ? ' rotate-90' : ''));
-      const head = h('button', { class: 'flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-subtle hover:text-ink', 'aria-expanded': String(open), onClick: () => {
-        const now = list.classList.toggle('hidden') === false;
-        head.setAttribute('aria-expanded', String(now)); chev.classList.toggle('rotate-90', now); rememberGroup(g.group, now);
-      } }, g.group, chev);
-      groups.push({ list, head, chev, paths: items.map((i) => i.path) });
-      return h('div', {}, head, list);
-    }));
-  const pinned = h('div', { class: 'flex items-center gap-1' }, PINNED.map((i) => { const a = h('a', { href: '#' + i.path, class: 'btn btn-ghost btn-icon btn-sm', 'data-path': i.path, 'aria-label': i.label, title: i.label }, icon(i.icon, 'h-4 w-4')); links.push(a); return a; }));
+  const navLink = (sec, cls, labelled) => {
+    const tabs = visibleTabs(sec);
+    if (!tabs.length) return null;
+    const a = h('a', { href: '#' + tabs[0].path, class: cls, 'data-section': sec.id, title: labelled ? null : sec.label, 'aria-label': sec.label }, icon(sec.icon, 'h-4 w-4'), labelled ? sec.label : null);
+    links.push(a);
+    return a;
+  };
+  const nav = h('nav', { class: 'flex-1 space-y-0.5 overflow-y-auto px-3 py-4', 'aria-label': 'Main' }, SECTIONS.filter((sec) => !sec.footer).map((sec) => navLink(sec, 'nav-link', true)));
+  const pinned = h('div', { class: 'flex items-center gap-1' }, SECTIONS.filter((sec) => sec.footer).map((sec) => navLink(sec, 'btn btn-ghost btn-icon btn-sm', false)));
+  const sectionBar = h('div', { class: 'mx-auto hidden w-full max-w-6xl px-4 pt-5 sm:px-8 sm:pt-6' });
   const dot = h('span', { class: 'h-2 w-2 rounded-full bg-subtle' });
   const conn = h('div', { class: 'min-w-0' }, h('p', { class: 'truncate text-xs font-medium' }), h('p', { class: 'text-xs text-muted' }));
   const themeBtn = h('button', { class: 'btn btn-ghost btn-icon btn-sm', 'aria-label': 'Toggle theme', title: 'Toggle light/dark', onClick: () => { const dark = !document.documentElement.classList.contains('dark'); setTheme(dark ? 'dark' : 'light'); paintTheme(); } });
@@ -169,7 +156,7 @@ function buildShell() {
   const top = h('header', { class: 'sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur lg:hidden' },
     h('button', { class: 'btn btn-ghost btn-icon btn-sm', 'aria-label': 'Open menu', onClick: () => toggleNav(true) }, icon('menu', 'h-5 w-5')), Brand(), h('span', { class: 'ml-auto' }, topDock));
   const outlet = h('main', { class: 'mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-8', id: 'main' });
-  const el = h('div', {}, backdrop, side, h('div', { class: 'lg:pl-64' }, top, outlet));
+  const el = h('div', {}, backdrop, side, h('div', { class: 'lg:pl-64' }, top, sectionBar, outlet));
 
   const paintConn = () => {
     const s = store.session.server;
@@ -181,8 +168,11 @@ function buildShell() {
   paintConn();
 
   return { el, outlet, docks: [dock, topDock], mark(path) {
-    links.forEach((a) => { const p = a.dataset.path; if (path === p || path.startsWith(p + '/')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    groups.forEach((g) => { if (g.paths.some((p) => path === p || path.startsWith(p + '/')) && g.list.classList.contains('hidden')) { g.list.classList.remove('hidden'); g.head.setAttribute('aria-expanded', 'true'); g.chev.classList.add('rotate-90'); } });   // the page you are on is never hidden
+    const sec = sectionOf(path);
+    links.forEach((a) => { if (sec && a.dataset.section === sec.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    const tabs = sec ? visibleTabs(sec) : [];
+    const exact = tabs.find((t) => t.path === path);                 // the bar shows on the section's own pages, not on a site's detail page or a running migration
+    if (tabs.length > 1 && exact) { sectionBar.replaceChildren(Tabs({ tabs: tabs.map((t) => ({ id: t.path, label: t.label })), active: exact.path, onChange: (p) => { location.hash = '#' + p; } })); sectionBar.classList.remove('hidden'); } else sectionBar.classList.add('hidden');
     toggleNav(false);
     document.title = `${({ sites: 'Sites', deploy: 'Deploy', databases: 'Databases', server: 'Server', metrics: 'Metrics', care: 'Server care', apps: 'Apps', maintenance: 'Maintenance', protect: 'Firewall & email', fleet: 'All servers', files: 'Files', terminal: 'Terminal', mail: 'Mail', migrate: 'Migrate', domains: 'Domains', integrations: 'Integrations', dns: 'DNS hosting', activity: 'Activity', users: 'Users', manual: 'Manual', settings: 'Settings' })[path.split('/')[1]] || 'Shiplane'} - Shiplane`;
   } };
