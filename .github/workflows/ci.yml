@@ -7,10 +7,14 @@ on:
   workflow_call:        # the deploy workflow runs the same checks first
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python: ['3.8', '3.12']
+        include:
+          # Python 3.8 is not published for Ubuntu 26.04 (ubuntu-latest), so the oldest supported version runs on 24.04
+          - {python: '3.8', os: ubuntu-24.04}
+          - {python: '3.12', os: ubuntu-latest}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,7 +29,7 @@ jobs:
 
   # The mail server tested against the REAL Postfix, Dovecot and Rspamd (it rewrites their configuration, so only on this throwaway runner).
   mail:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04            # the package set below is the one known to install; ubuntu-latest moved to 26.04
     continue-on-error: true          # informative until it has proven stable on GitHub's runners
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +52,7 @@ jobs:
           sudo usermod -aG ssl-cert postfix
           sudo install -d -m 0750 -o root -g ssl-cert /etc/shiplane-mail/tls
           sudo openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=mail.test.example" -keyout /etc/shiplane-mail/tls/privkey.pem -out /etc/shiplane-mail/tls/fullchain.pem
-          sudo chgrp ssl-cert /etc/shiplane-mail/tls/*.pem; sudo chmod 0640 /etc/shiplane-mail/tls/privkey.pem; sudo chmod 0644 /etc/shiplane-mail/tls/fullchain.pem
+          # the folder is root:ssl-cert 0750, so this shell cannot expand a *.pem glob in it: name the files
+          sudo chgrp ssl-cert /etc/shiplane-mail/tls/privkey.pem /etc/shiplane-mail/tls/fullchain.pem; sudo chmod 0640 /etc/shiplane-mail/tls/privkey.pem; sudo chmod 0644 /etc/shiplane-mail/tls/fullchain.pem
       - name: Run the mail integration test
         run: sudo env SHIPLANE_MAIL_INTEGRATION=1 python3 tests/test_mail_integration.py
