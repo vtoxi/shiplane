@@ -17,6 +17,7 @@ urllib.request.urlopen = REAL_URLOPEN
 ADMIN, _ = apikeys.create('mcp-admin', 'admin')
 VIEWER, _ = apikeys.create('mcp-viewer', 'viewer')
 DEPLOY, _ = apikeys.create('mcp-deploy', 'deploy')
+FULL, _ = apikeys.create('mcp-full', 'full')
 
 
 def rpc(method, params=None, key=ADMIN, mid=1, extra=None, cookie=False, path='/mcp'):
@@ -132,6 +133,37 @@ def test_it_cannot_starve_the_server_of_request_slots():
         assert rpc('ping')[0] == 200
     finally:
         switch(False)
+
+
+
+def test_full_scope_reaches_super_admin_areas_but_admin_does_not():
+    switch(True)
+    try:
+        _full_scope_checks()
+    finally:
+        switch(False)
+
+
+def _full_scope_checks():
+    err, text = tool('shiplane_alerts', key=ADMIN)
+    assert err and '403' in text, text                      # an admin key stays out of the super-admin areas
+    err, text = tool('shiplane_alerts', key=FULL)
+    assert not err, text                                    # the opt-in full scope gets in
+    err, text = tool('shiplane_alerts', key=VIEWER)
+    assert err
+
+
+def test_browser_only_routes_stay_closed_to_a_full_key():
+    switch(True)
+    try:
+        _browser_only_checks()
+    finally:
+        switch(False)
+
+
+def _browser_only_checks():
+    err, text = tool('shiplane_api', {'method': 'POST', 'path': '/api/keys/create', 'body': {'name': 'x', 'scope': 'full'}}, key=FULL)
+    assert err and 'browser' in text, text                  # an AI cannot mint itself more keys
 
 
 if __name__ == '__main__':

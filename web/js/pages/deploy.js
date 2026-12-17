@@ -112,18 +112,18 @@ export function DeployPage({ query }) {
     const progress = h('div', {});
 
     const form = h('div', { class: 'space-y-6' },
-      Card({ title: 'Where is the code?', subtitle: local ? 'Upload a zip, give a path on this server, or deploy straight from a Git repository' : 'A build folder, a zip, or a Git repository (private ones too)' },
+      Card({ title: '1. Where is the code?', subtitle: local ? 'Upload a zip, give a path on this server, or deploy straight from a Git repository' : 'A build folder, a zip, or a Git repository (private ones too)' },
         h('div', { class: 'mb-4' }, srcMode), sourceBody),
-      Card({ title: 'About the site' },
+      Card({ title: '2. About the site' },
         h('div', { class: 'space-y-4' }, Field({ label: 'Site name', id: ids.name, hint: pre ? 'The name cannot change when redeploying.' : 'Lowercase letters, numbers and dashes. Used for folders, the service and the database.' }, name),
           h('div', {}, h('span', { class: 'label' }, 'Type'), h('div', { class: 'flex items-center gap-3' }, typeLogo, h('div', { class: 'min-w-0 flex-1' }, type)), typeHint), needsBox)),
-      Card({ title: 'Address', subtitle: 'Where the site will be reachable' },
+      Card({ title: '3. Address', subtitle: 'Where the site will be reachable' },
         h('div', { class: 'grid gap-4 sm:grid-cols-2' }, Field({ label: 'Subdomain', id: ids.sub, hint: 'Leave empty to use the domain itself.' }, sub), Field({ label: 'Domain', id: ids.dom }, dom)),
         h('div', { id: 'customWrap', class: 'mt-4' }, Field({ label: 'Full hostname' }, custom)), hostPreview, hostNote,
         h('div', { class: 'mt-4' }, Field({ label: 'Also redirect these hostnames here', id: ids.redir, hint: 'Optional, comma separated. Example: www.example.com' }, redirects))),
-      Card({ title: withHelp('Runtime', 'deploying-each-type'), subtitle: 'How the app starts' }, h('div', { id: 'runtimeBody', class: 'space-y-4' }, wrap.dll, wrap.start, wrap.cmd, wrap.docker, wrap.node, wrap.port, wrap.health,
+      Card({ title: withHelp('4. Runtime', 'deploying-each-type'), subtitle: 'How the app starts' }, h('div', { id: 'runtimeBody', class: 'space-y-4' }, wrap.dll, wrap.start, wrap.cmd, wrap.docker, wrap.node, wrap.port, wrap.health,
         h('div', { id: 'pgWrap' }, pg), h('div', {}, h('span', { class: 'label' }, 'Environment variables'), env))),
-      Card({ title: withHelp('DNS', 'domains-and-cloudflare') }, h('div', { class: 'space-y-4' }, sess.cloudflare ? cf : null, dnsp.length ? dnsSw : null, manualSw)));
+      Card({ title: withHelp('5. DNS', 'domains-and-cloudflare') }, h('div', { class: 'space-y-4' }, sess.cloudflare ? cf : null, dnsp.length ? dnsSw : null, manualSw)));
 
     const side = h('aside', { class: 'space-y-6 lg:sticky lg:top-6 lg:self-start' },
       Card({ title: 'Review' }, summary, h('div', { class: 'mt-5' }, goBtn)), progress);

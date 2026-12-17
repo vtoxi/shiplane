@@ -98,8 +98,8 @@ def P(type_, desc, req=False, enum=None, items=None):
 TOOLS = []     # {name, kind r|w|d, method, path, desc, props}
 
 
-def tool(_name, _kind, _method, _path, _desc, /, _fixed=None, **props):      # positional-only: tools may have properties called name, path, method...
-    TOOLS.append({'name': _name, 'kind': _kind, 'method': _method, 'path': _path, 'desc': _desc, 'props': props, 'fixed': _fixed or {}})
+def tool(_name, _kind, _method, _path, _desc, /, _fixed=None, _spread=None, **props):      # positional-only: tools may have properties called name, path, method...
+    TOOLS.append({'name': _name, 'kind': _kind, 'method': _method, 'path': _path, 'desc': _desc, 'props': props, 'fixed': _fixed or {}, 'spread': _spread})
 
 
 NAME = P('string', 'Site name', True)
@@ -247,6 +247,106 @@ def local_zip(folder):
     return buf.getvalue()
 
 
+# ---- full coverage: everything else the portal can do. Needs a key with the "full" scope for the super-admin areas
+# (the browser-only ones stay browser-only on purpose: API keys, SSO, SSH keys, the server list, the Terminal, mail install/relay/ports, care undo).
+def S(desc):
+    return P('object', desc)
+
+
+def OK(what):
+    return P('string', 'Must be exactly: ' + what, True)
+
+
+ID = P('string', 'Id', True)
+# -- accounts and policy
+tool('shiplane_users', 'r', 'GET', '/api/users', 'Accounts: email, role, status, site limits (login mode).')
+tool('shiplane_user_create', 'w', 'POST', '/api/users/create', 'Invite an account (login mode).', email=P('string', 'Email', True), role=P('string', 'viewer / admin / super_admin', True, ['viewer', 'admin', 'super_admin']), email_code=P('boolean', 'Email the sign-in code'))
+tool('shiplane_user_update', 'w', 'POST', '/api/users/update', 'Change an account\'s role, status (active/disabled) or the sites it may see.', id=P('integer', 'Account id', True), role=P('string', 'New role'), status=P('string', 'active / disabled'), sites=P('array', 'Site names it is limited to (omit for all)', items='string'))
+tool('shiplane_user_reset_code', 'w', 'POST', '/api/users/reset-code', 'Issue a new sign-in code for an account.', id=P('integer', 'Account id', True))
+tool('shiplane_user_reset_2fa', 'w', 'POST', '/api/users/reset-2fa', 'Remove an account\'s two-factor setup so they can enrol again.', id=P('integer', 'Account id', True))
+tool('shiplane_user_delete', 'd', 'POST', '/api/users/delete', 'Delete an account.', id=P('integer', 'Account id', True), confirm=CONFIRM)
+tool('shiplane_policy_set', 'w', 'POST', '/api/policy', 'Require two-factor sign-in for every account (or not).', require_2fa=P('boolean', 'Require 2FA', True))
+tool('shiplane_mcp_status', 'r', 'GET', '/api/mcp', 'Is the hosted MCP endpoint switched on.')
+# -- connection, fleet, keys (read-only views)
+tool('shiplane_connection_test', 'w', 'POST', '/api/test-connection', 'Test an SSH/local connection with the given settings (host, user, port, auth, key, password).', _spread='settings', settings=S('host, user, port, auth, key, mode...'))
+tool('shiplane_connection_set', 'd', 'POST', '/api/config', 'CHANGE which server Shiplane manages and how it logs in (host, user, port, auth key|password, key path, password, mode ssh|local, domains). Wrong values cut the app off from the server.', _spread='settings', settings=S('The new connection settings'), confirm=CONFIRM)
+tool('shiplane_fleet', 'r', 'GET', '/api/fleet', 'The servers this Shiplane knows about.')
+tool('shiplane_fleet_overview', 'r', 'GET', '/api/fleet/overview', 'Health of every server at a glance.')
+tool('shiplane_sshkeys', 'r', 'GET', '/api/sshkeys', 'Stored SSH keys (names and fingerprints only).')
+tool('shiplane_sso', 'r', 'GET', '/api/sso', 'Single sign-on settings (secrets hidden).')
+tool('shiplane_app_address', 'r', 'GET', '/api/app-address', 'The address this Shiplane itself is served on.')
+tool('shiplane_app_address_set', 'd', 'POST', '/api/app-address', 'Move Shiplane\'s own address to another hostname.', hostname=P('string', 'New hostname', True), confirm=CONFIRM)
+# -- alerts, monitoring, healing
+tool('shiplane_alerts', 'r', 'GET', '/api/alerts', 'Alert channels (Discord, Slack, Telegram, email, webhook): which are set up. Secrets hidden.')
+tool('shiplane_alerts_set', 'w', 'POST', '/api/alerts', 'Set alert channels. Empty string removes a channel.', discord_url=P('string', 'Discord webhook URL'), slack_url=P('string', 'Slack webhook URL'), telegram_token=P('string', 'Telegram bot token'),
+     telegram_chat=P('string', 'Telegram chat id'), email_user=P('string', 'SMTP user'), email_password=P('string', 'SMTP password'), email_to=P('string', 'Send alerts to'), webhook_url=P('string', 'Generic webhook URL'), webhook_secret=P('string', 'Webhook signing secret'))
+tool('shiplane_alerts_test', 'w', 'POST', '/api/alerts/test', 'Send a test alert to every configured channel.')
+tool('shiplane_monitor_set', 'w', 'POST', '/api/monitor', 'Switch uptime checks on/off and set how often they run.', enabled=P('boolean', 'On or off'), interval=P('integer', 'Seconds between rounds'))
+tool('shiplane_watch_set', 'w', 'POST', '/api/watch', 'Switch smart alert types on/off. values = {"disk": true, ...} (names from shiplane_watch).', values=S('name -> true/false'))
+tool('shiplane_heal_set', 'w', 'POST', '/api/heal', 'Switch auto-heal repairs on/off. values = {"restart": true, ...} (names from shiplane_heal).', values=S('name -> true/false'))
+tool('shiplane_perf_set', 'w', 'POST', '/api/perf', 'Choose the performance profile.', profile=P('string', 'light / balanced / full', True, ['light', 'balanced', 'full']))
+tool('shiplane_statuspage', 'r', 'GET', '/api/statuspage', 'The public status page settings.')
+tool('shiplane_statuspage_set', 'w', 'POST', '/api/statuspage', 'Configure the public status page.', enabled=P('boolean', 'Publish it'), title=P('string', 'Title'), sites=P('array', 'Sites to show', items='string'), rotate=P('boolean', 'Make a new secret link'))
+# -- backups off-site, server power, firewall switch
+tool('shiplane_backups_offsite_set', 'w', 'POST', '/api/backups/offsite', 'Save the S3-compatible bucket for off-site backups (endpoint, bucket, region, access_key, secret_key, prefix). An empty bucket removes it.', _spread='settings', settings=S('endpoint, bucket, region, access_key, secret_key, prefix'))
+tool('shiplane_backups_offsite_test', 'w', 'POST', '/api/backups/offsite/test', 'Test the off-site bucket with a small upload.')
+tool('shiplane_server_reboot', 'd', 'POST', '/api/server/reboot', 'REBOOT the server (everything is offline for a minute or two).', confirm=OK('reboot'))
+tool('shiplane_firewall_power', 'd', 'POST', '/api/firewall/power', 'Turn the firewall on or off. preview=true shows what would happen. Never lock yourself out.', on=P('boolean', 'true = on', True), preview=P('boolean', 'Only show the plan'), confirm=OK('firewall'))
+# -- databases
+tool('shiplane_mssql_create', 'w', 'POST', '/api/dbengines/mssql/create', 'Create a SQL Server database and login inside its container.', container=P('string', 'Container', True), name=P('string', 'Database', True), user=P('string', 'Login', True), password=P('string', 'Password', True), sa_password=P('string', 'The sa password', True))
+tool('shiplane_mssql_drop', 'd', 'POST', '/api/dbengines/mssql/drop', 'DROP a SQL Server database.', container=P('string', 'Container', True), name=P('string', 'Database', True), sa_password=P('string', 'The sa password', True), confirm=OK('the database name'))
+# -- migration
+tool('shiplane_migrate_prepare', 'w', 'POST', '/api/migrate/prepare', 'Analyse an uploaded cPanel/Plesk backup that is already on the server.', id=P('string', 'Upload id', True))
+tool('shiplane_migrate_uploads', 'r', 'GET', '/api/migrate/upload/list', 'Backups already on the server, ready to migrate.')
+tool('shiplane_migrate_upload_status', 'r', 'GET', '/api/migrate/upload/status', 'Progress of a chunked upload.', id=P('string', 'Upload id', True))
+tool('shiplane_migrate_upload_delete', 'd', 'POST', '/api/migrate/upload/delete', 'Delete an uploaded backup from the server.', file=P('string', 'File name', True), confirm=CONFIRM)
+# -- mail (install/relay/ports are browser-only)
+tool('shiplane_mail_domain_add', 'w', 'POST', '/api/mail/domain/add', 'Add a mail domain (creates its DKIM key).', domain=P('string', 'Domain', True), selector=P('string', 'DKIM selector'))
+tool('shiplane_mail_domain_remove', 'd', 'POST', '/api/mail/domain/remove', 'Remove a mail domain and its mailboxes.', domain=P('string', 'Domain', True), confirm=OK('the domain'))
+tool('shiplane_mail_options', 'w', 'POST', '/api/mail/options', 'Mail server options (spam filter, webmail, limits...).', options=S('Option name -> value'))
+tool('shiplane_mail_queue', 'r', 'GET', '/api/mail/queue', 'The outgoing mail queue.')
+tool('shiplane_mail_queue_op', 'w', 'POST', '/api/mail/queue', 'Retry, hold or delete a queued message.', id=P('string', 'Queue id (or "all")', True), op=P('string', 'retry / delete / hold', True))
+tool('shiplane_mail_logs', 'r', 'GET', '/api/mail/logs', 'Recent mail server log lines.', lines=P('integer', 'How many (default 200)'))
+tool('shiplane_mail_port25', 'w', 'POST', '/api/mail/port25', 'Check whether this server can reach other mail servers on port 25.')
+# -- care
+tool('shiplane_care_action', 'w', 'POST', '/api/care/action', 'Ban or unban an IP in fail2ban.', action=P('string', 'ban / unban', True), ip=P('string', 'IP address', True), confirm=OK('apply'))
+tool('shiplane_care_fix', 'w', 'POST', '/api/care/fix', 'Apply one server care fix (see shiplane_care_preview first).', fix=P('string', 'Fix id', True), confirm=OK('apply'))
+# -- git provider sign-in
+tool('shiplane_gitprov', 'r', 'GET', '/api/gitprov', 'GitHub/GitLab sign-in state.')
+tool('shiplane_gitprov_device', 'w', 'POST', '/api/gitprov/device', 'Start a GitHub/GitLab device login: returns a code the person types at the provider.', provider=P('string', 'github / gitlab', True))
+tool('shiplane_gitprov_poll', 'w', 'POST', '/api/gitprov/poll', 'Check whether the person finished the device login.', session=P('string', 'Session from device', True))
+tool('shiplane_gitprov_forget', 'w', 'POST', '/api/gitprov/forget', 'Sign out of the git provider.', session=P('string', 'Session', True))
+tool('shiplane_gitprov_oauth', 'w', 'POST', '/api/gitprov/oauth', 'Save the OAuth client ids for the device login (public identifiers).', values=S('github / gitlab client ids'))
+# -- Cloudflare, Hetzner, DNS providers, wildcards, mapping
+tool('shiplane_cloudflare_verify', 'r', 'GET', '/api/cloudflare/verify', 'Verify the saved Cloudflare token and tunnel.')
+tool('shiplane_cloudflare_discover', 'w', 'POST', '/api/cloudflare/discover', 'List the accounts and tunnels a Cloudflare token can use.', token=P('string', 'API token', True), account_id=P('string', 'Account id'))
+tool('shiplane_cloudflare_connect', 'w', 'POST', '/api/cloudflare/connect', 'Connect Cloudflare (token is stored write-only).', token=P('string', 'API token', True), account_id=P('string', 'Account id', True), tunnel_id=P('string', 'Tunnel id', True))
+tool('shiplane_cloudflare_disconnect', 'd', 'POST', '/api/cloudflare/disconnect', 'Disconnect Cloudflare.', confirm=CONFIRM)
+tool('shiplane_hetzner', 'r', 'GET', '/api/hetzner', 'Hetzner connection and server cost.')
+tool('shiplane_hetzner_connect', 'w', 'POST', '/api/hetzner/connect', 'Connect Hetzner (read-only token).', token=P('string', 'API token', True))
+tool('shiplane_hetzner_disconnect', 'd', 'POST', '/api/hetzner/disconnect', 'Disconnect Hetzner.', confirm=CONFIRM)
+tool('shiplane_dnsprovider_connect', 'w', 'POST', '/api/dnsproviders/connect', 'Connect Route 53 or DigitalOcean for DNS.', provider=P('string', 'route53 / digitalocean', True, ['route53', 'digitalocean']), creds=S('Provider credentials (route53: access_key, secret_key; digitalocean: token)'), ip=P('string', 'Server IP the A records point at'))
+tool('shiplane_dnsprovider_disconnect', 'd', 'POST', '/api/dnsproviders/disconnect', 'Disconnect a DNS provider.', provider=P('string', 'route53 / digitalocean', True), confirm=CONFIRM)
+tool('shiplane_wildcard_issue', 'w', 'POST', '/api/wildcards/issue', 'Issue a Let\'s Encrypt wildcard certificate (*.zone) with a connected DNS provider.', zone=P('string', 'Zone', True), email=P('string', 'Contact email', True))
+tool('shiplane_wildcard_remove', 'd', 'POST', '/api/wildcards/remove', 'Remove a wildcard certificate.', zone=P('string', 'Zone', True), confirm=OK('the zone'))
+tool('shiplane_mapping_replace', 'd', 'POST', '/api/mapping/replace', 'Replace an existing Cloudflare DNS record for a hostname so it points at this server.', host=P('string', 'Hostname', True), confirm=OK('the hostname'))
+# -- DNS hosting (NSD on this server)
+tool('shiplane_dns', 'r', 'GET', '/api/dns', 'DNS hosting: zones, nameservers, whether changes are applied.')
+tool('shiplane_dns_status', 'r', 'GET', '/api/dns/status', 'Is the DNS server running and reachable (ports 53).')
+tool('shiplane_dns_zone', 'r', 'GET', '/api/dns/zone', 'All records of one zone.', domain=P('string', 'Domain', True))
+tool('shiplane_dns_nameservers_set', 'w', 'POST', '/api/dns/nameservers', 'Set the nameserver names (1-2) and the SOA contact (ns, contact).', _spread='settings', settings=S('{"ns": ["ns1.example.com", "ns2.example.com"], "contact": "hostmaster@example.com"}'))
+tool('shiplane_dns_zone_create', 'w', 'POST', '/api/dns/zone', 'Create a zone, with default records pointing at an IP.', domain=P('string', 'Domain', True), ip=P('string', 'Server IP'))
+tool('shiplane_dns_zone_delete', 'd', 'POST', '/api/dns/zone/delete', 'Delete a zone and all its records.', domain=P('string', 'Domain', True), confirm=OK('the domain'))
+tool('shiplane_dns_record_set', 'w', 'POST', '/api/dns/record', 'Add or change a record (saved; goes live with shiplane_dns_apply).', domain=P('string', 'Domain', True), name=P('string', 'Record name (@ for the root)', True), type=P('string', 'A, AAAA, CNAME, MX, TXT, NS, SRV, CAA', True), value=P('string', 'Value', True), ttl=P('integer', 'TTL seconds'), id=P('string', 'Existing record id to change'))
+tool('shiplane_dns_record_delete', 'd', 'POST', '/api/dns/record/delete', 'Delete one record.', domain=P('string', 'Domain', True), id=P('string', 'Record id', True), confirm=CONFIRM)
+tool('shiplane_dns_apply', 'w', 'POST', '/api/dns/apply', 'Publish the saved zones to the DNS server (validated first).')
+tool('shiplane_dns_ports', 'd', 'POST', '/api/dns/ports', 'Open DNS (53) or web (80/443) ports in the firewall.', which=P('string', 'dns / web', True), confirm=OK('open'))
+tool('shiplane_dns_direct', 'd', 'POST', '/api/dns/direct', 'Serve a site directly over HTTPS from this server (no Cloudflare tunnel) or switch it back.', name=NAME, on=P('boolean', 'true = direct', True), confirm=OK('the site name'))
+# -- folders on the server
+tool('shiplane_fs_list', 'r', 'GET', '/api/fs/list', 'List folders on the server (for choosing a deploy source).', path=P('string', 'Folder path'))
+tool('shiplane_fs_mkdir', 'w', 'POST', '/api/fs/mkdir', 'Create a folder on the server.', path=P('string', 'Folder path', True))
+
+
 DEPLOY_FIELDS = ('type', 'hostname', 'port', 'dll', 'start', 'build', 'cport', 'dockerfile', 'postgresDb', 'redirectFrom', 'healthPath', 'healthStatus', 'runtime')
 
 
@@ -351,6 +451,9 @@ def run_tool(name, a):
         return t['fn'](a)
     wait = a.get('wait')
     a = {k: v for k, v in a.items() if k in t['props']}
+    if t.get('spread'):                                  # the tool's free-form object IS the request body (connection, bucket, nameserver settings...)
+        extra = {k: v for k, v in a.items() if k not in (t['spread'], 'confirm')}
+        a = dict(a.get(t['spread']) or {}, **extra)
     if t['method'] == 'GET':
         return call('GET', t['path'], query=a)
     a.update(t.get('fixed') or {})

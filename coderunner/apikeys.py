@@ -34,7 +34,7 @@ def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-SCOPES = {'admin': 'Everything an admin can do', 'viewer': 'Read-only', 'deploy': 'Only deploy: upload a zip, start a deploy, follow its job and read the status (for CI)'}
+SCOPES = {'admin': 'Everything an admin can do', 'full': 'Everything, including the super-admin areas (DNS hosting, mail, alerts, accounts, Cloudflare, server connection). Still not the browser-only ones: API keys, SSO, SSH keys, the server list and the Terminal', 'viewer': 'Read-only', 'deploy': 'Only deploy: upload a zip, start a deploy, follow its job and read the status (for CI)'}
 
 
 def _public(k):
@@ -43,7 +43,7 @@ def _public(k):
 
 
 def create(name, scope='admin', days=0):
-    """scope: admin / viewer / deploy. days: 0 = never expires."""
+    """scope: admin / full / viewer / deploy. days: 0 = never expires."""
     name = str(name).strip()[:40]
     if scope not in SCOPES:
         raise ValueError('Scope must be one of: ' + ', '.join(SCOPES))

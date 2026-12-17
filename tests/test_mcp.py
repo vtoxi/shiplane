@@ -178,9 +178,10 @@ def test_every_tool_points_at_a_real_route():
     real = set(server.ROUTES)
     bad = [(t['name'], t['method'], t['path']) for t in mod.TOOLS if (t['method'], t['path']) not in real]
     assert not bad, bad
-    for t in mod.TOOLS:                                           # a tool must not demand a role an API key can never have
-        role = server.ROUTES[(t['method'], t['path'])].get('role')
-        assert role != 'super_admin', (t['name'], 'needs a super admin: API keys can never call it')
+    import inspect
+    for t in mod.TOOLS:                                           # a tool must not point at a route that refuses API keys (super-admin routes are fine: the "full" key scope reaches them)
+        fn = server.ROUTES[(t['method'], t['path'])]['fn']
+        assert 'browser_only()' not in inspect.getsource(fn), (t['name'], 'is browser-only: API keys can never call it')
 
 
 def test_settings_can_come_from_an_env_file():

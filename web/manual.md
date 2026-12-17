@@ -659,7 +659,7 @@ Screens: **Firewall & email** in the sidebar (Network group) has tabs for the fi
 
 **Status page (super admin).** `POST /api/statuspage {enabled, title, sites, rotate}` turns on a read-only page at `/status?t=<token>`. It shows only the site names you choose, up/down and uptime: no addresses or server details. Share the link; `rotate: true` makes a new link and kills the old one. The app is also installable as a PWA (the service worker caches nothing).
 
-**Scoped API keys.** When creating a key choose a scope: `admin`, `viewer` (read-only) or `deploy` (only `/api/deploy`, `/api/upload`, `/api/job`, `/api/status`; made for CI), and an expiry in days (0 = never).
+**Scoped API keys.** When creating a key choose a scope: `admin`, `full` (admin plus the super-admin areas, for AI assistants you trust), `viewer` (read-only) or `deploy` (only `/api/deploy`, `/api/upload`, `/api/job`, `/api/status`; made for CI), and an expiry in days (0 = never).
 
 **MySQL / MariaDB backups.** Back up, nightly schedule, test restore and restore now cover MySQL / MariaDB too (files end in `.my.sql.gz`). A MySQL restore is proven on a scratch database first, then the real database is emptied and loaded; the safety backup taken just before is the way back if that second load fails.
 
@@ -714,7 +714,7 @@ Shiplane speaks the Model Context Protocol, so Claude (Claude Code, Claude Deskt
 claude mcp add --transport http shiplane https://<your-shiplane>/mcp --header "Authorization: Bearer crk_..."
 ```
 
-Create the key under API keys: **read-only** to let an assistant look but not change anything, **admin** to let it act. Only an API key works there (a browser sign-in does not, and deploy-only keys are refused). Admin keys cannot reach the super-admin screens (users, DNS hosting, mail install...) and never the Terminal.
+Create the key under API keys: **read-only** to let an assistant look but not change anything, **admin** to let it act on sites, servers and databases, or **full** to also let it use the super-admin areas (DNS hosting, mail domains and queue, alerts, accounts, Cloudflare and Hetzner, wildcard certificates, firewall switch, reboot, connection settings). Only an API key works there (a browser sign-in does not, and deploy-only keys are refused). Even a full key can never create or revoke API keys, change single sign-on, manage SSH keys or the server list, install the mail server, or use the Terminal: those are browser-only on purpose, so an assistant cannot hand itself more power. Every portal feature has its own tool (about 170); a test fails if a new feature ships without one.
 
 **From your own computer (stdio).** `mcp/shiplane_mcp.py` is the same server as a local program (it needs a copy of this repository): put `SHIPLANE_URL=https://<your-shiplane>` and `SHIPLANE_KEY=crk_...` in `scripts/.env`, a `.env` in the folder you start Claude from, or `~/.shiplane.env`, then `claude mcp add --scope user shiplane -- python /full/path/to/mcp/shiplane_mcp.py` (inside this repository the shipped `.mcp.json` already declares it; Claude asks you to approve it once). It adds one tool the hosted version cannot have: deploying a folder from your own computer.
 

@@ -11,7 +11,7 @@ export function route(pattern, page) {
 }
 
 export function parse() {
-  const raw = location.hash.replace(/^#/, '') || '/sites';
+  const raw = location.hash.replace(/^#/, '') || '/home';
   const [path, qs = ''] = raw.split('?');
   return { path, query: Object.fromEntries(new URLSearchParams(qs)) };
 }
@@ -35,7 +35,7 @@ function render() {
       return;
     }
   }
-  navigate('/sites');
+  navigate('/home');
 }
 
 export function start(el, changed) {

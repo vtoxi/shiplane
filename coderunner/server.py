@@ -1810,7 +1810,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             key = apikeys.verify(authz[7:].strip())
             if key:
                 ctx.via_key, ctx.key_scope = True, key['scope']
-                ctx.user = {'id': 0, 'email': 'api-key', 'role': 'viewer' if key['scope'] == 'viewer' else 'admin'}
+                ctx.user = {'id': 0, 'email': 'api-key', 'role': {'viewer': 'viewer', 'full': 'super_admin'}.get(key['scope'], 'admin')}
             return
         jar = http.cookies.SimpleCookie()
         try:

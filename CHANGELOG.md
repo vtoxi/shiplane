@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+* **Home** is the new landing page: what needs attention (unhealthy sites, a nearly full disk, server care findings, each with a one-click link), memory/disk/uptime at a glance, a setup checklist that hides itself when done, quick actions and recent activity. The Sites page is now just the list, with Billing below it; Deploy steps are numbered.
+* **Simpler navigation**: the sidebar is six areas (Sites, Databases, Apps, Server, Domains, Activity; Manual and Settings in the footer). Related pages are tabs inside their area (Server: Overview, Metrics, Server care, Maintenance, Files, Terminal, Firewall & email, All servers; Sites: Deploy, Migrate; Domains: DNS hosting, Mail; Settings: Integrations, Users). Old links keep working.
+* **Full MCP coverage**: a dedicated tool for every portal feature (alerts, users, DNS hosting, mail, Cloudflare, Hetzner, wildcard certificates, firewall power, reboot...). New API key scope **full** for the super-admin areas; browser-only routes stay closed. A test fails if a route has no tool.
+* Promote to production is folded away unless the site looks like a staging copy; duplicate Redeploy card removed.
 * **Test restore** for Postgres backups (on demand, and optionally after every nightly backup): the backup is loaded into a scratch database and dropped again; a failure raises an alert.
 
 * **Firewall & email** page (firewall rules, email check, status page) and the matching with a lock-out guard, command previews and typed confirmation to switch it on/off.
