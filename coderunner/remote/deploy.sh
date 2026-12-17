@@ -16,7 +16,7 @@ REL=/srv/$NAME/releases/$(date +%Y%m%d-%H%M%S)
 
 echo "unpacking release $(basename "$REL")"
 sudo mkdir -p "$REL"
-sudo tar -xzf /tmp/$NAME.tgz -C "$REL"; rm -f /tmp/$NAME.tgz
+sudo tar -xzf /tmp/$NAME.tgz -C "$REL"; sudo rm -f /tmp/$NAME.tgz
 if [ "$TYPE" = node ] && [ -f "$REL/package.json" ]; then
   echo "installing node dependencies"
   NPM="sudo npm"; [ -z "$NODEBIN" ] || NPM="sudo env PATH=$(dirname "$NODEBIN"):$PATH npm"   # install with the Node version the site will run on
