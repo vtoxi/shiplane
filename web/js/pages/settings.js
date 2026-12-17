@@ -254,7 +254,7 @@ export function SettingsPage({ view = 'settings' } = {}) {
     } catch (e) { keysBox.replaceChildren(Alert({ tone: 'bad', title: 'Could not read the keys' }, e.message)); }
   }
   const keyName = Input({ placeholder: 'phone' });
-  const keyScope = Select({ value: 'admin', options: [{ value: 'admin', label: 'Admin (everything)' }, { value: 'viewer', label: 'Read-only' }, { value: 'deploy', label: 'Deploy only (for CI)' }] });
+  const keyScope = Select({ value: 'admin', options: [{ value: 'admin', label: 'Admin (sites, servers, databases)' }, { value: 'full', label: 'Full (admin plus DNS hosting, mail, alerts, accounts, Cloudflare)' }, { value: 'viewer', label: 'Read-only' }, { value: 'deploy', label: 'Deploy only (for CI)' }] });
   const keyDays = Input({ type: 'number', min: 0, value: '0' });
   const createKey = Button({ label: 'Create key', icon: 'plus', variant: 'primary', onClick: () => busy(createKey, async () => {
     const r = await attempt(api('/api/keys/create', { name: keyName.value, scope: keyScope.value, days: Number(keyDays.value) || 0 }));
