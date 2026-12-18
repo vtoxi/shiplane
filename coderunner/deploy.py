@@ -202,7 +202,26 @@ def deploy_script(app, user):
             .replace('__HEALTH__', q(app.get('healthPath') or '/')).replace('__EXPECT__', q(app.get('healthStatus') or '')).replace('__NODE__', q(app.get('runtime') or ''))
             .replace('__PORT__', str(app['port'])).replace('__DLL__', q(app['dll'])).replace('__START__', q(app['start']))
             .replace('__DB__', 'true' if app['postgresDb'] else 'false').replace('__ENV__', '\n  '.join(env))
-            .replace('__META__', json.dumps(meta, indent=1)).replace('__SITE__', site))
+            .replace('__KEEP__', str(keep_releases())).replace('__META__', json.dumps(meta, indent=1)).replace('__SITE__', site))
+
+
+def keep_releases():
+    """How many earlier releases to keep next to the live one (rollback targets), 1 to 20. Default 3."""
+    try:
+        return min(20, max(1, int(settings.get('releases').get('keep', 3))))
+    except (TypeError, ValueError):
+        return 3
+
+
+def set_keep_releases(n):
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        raise ValueError('Keep a whole number of releases')
+    if not 1 <= n <= 20:
+        raise ValueError('Keep between 1 and 20 earlier releases')
+    settings.put('releases', {'keep': n})
+    return n
 
 
 # ------------------------------------------------------------------------ jobs

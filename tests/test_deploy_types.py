@@ -26,6 +26,22 @@ def raises(fn, *args, text=''):
     raise AssertionError('expected an error containing %r' % text)
 
 
+def test_release_retention_setting_reaches_the_scripts():
+    from coderunner import settings
+    saved = settings.get('releases')
+    try:
+        assert deploy.keep_releases() == 3 or saved                 # default: the live release plus 3 earlier ones
+        assert deploy.set_keep_releases('5') == 5 and deploy.keep_releases() == 5
+        for bad in (0, 21, 'x', None):
+            raises(deploy.set_keep_releases, bad, text='')
+        assert deploy.keep_releases() == 5
+        for f in ('deploy.sh', 'deploy_docker.sh'):
+            text = deploy.script(f)
+            assert '__KEEP__' in text and 'tail -n +$((__KEEP__ + 2))' in text
+    finally:
+        settings.put('releases', saved)
+
+
 def test_php_sites_need_no_port_and_validate_like_static():
     app = deploy.validate_app(dict(BASE, type='php', redirectFrom=['WWW.demo.example.com', '']))
     assert app['type'] == 'php' and app['port'] == '' and app['redirectFrom'] == ['www.demo.example.com'] and app['mapCf'] is False

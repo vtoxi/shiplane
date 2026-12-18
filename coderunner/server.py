@@ -1507,6 +1507,19 @@ def api_perf_trim(qs, body):
     return {'freed_mb': freed, 'stats': perf.stats()}
 
 
+@route('GET', '/api/releases', role='admin')
+def api_releases(qs, body):
+    """How many earlier releases each site keeps next to the live one (older ones are deleted by the next deploy)."""
+    return {'keep': deploy.keep_releases()}
+
+
+@route('POST', '/api/releases', role='super_admin')
+def api_releases_save(qs, body):
+    n = deploy.set_keep_releases(body.get('keep'))
+    audit('settings', 'releases', 'keep=%d' % n)
+    return {'keep': n}
+
+
 @route('GET', '/api/activity')
 def api_activity(qs, body):
     return {'events': activity.recent(300)}

@@ -147,6 +147,16 @@ export function SettingsPage({ view = 'settings' } = {}) {
     draw().catch((e) => box.replaceChildren(Alert({ tone: 'bad', title: 'Could not read the performance figures' }, e.message)));
     return Card({ title: 'Performance', subtitle: 'How much memory and CPU this app may use. Light is the default and is fast enough for most servers.' }, box);
   }
+  function releasesCard() {
+    const box = h('div', {});
+    (async () => {
+      const r = await api('/api/releases');
+      const keep = Input({ type: 'number', value: String(r.keep) });
+      const save = Button({ label: 'Save', variant: 'primary', disabled: !isSuper, onClick: () => busy(save, async () => { await attempt(api('/api/releases', { keep: Number(keep.value) }), 'Saved'); }) });
+      box.replaceChildren(h('div', { class: 'space-y-4' }, Field({ label: 'Earlier releases to keep', hint: 'Each deploy keeps the live release and this many before it, so you can roll back. The next deploy of a site deletes older ones (1 to 20).' }, keep), h('div', {}, save)));
+    })().catch((e) => box.replaceChildren(Alert({ tone: 'bad', title: 'Could not read the setting' }, e.message)));
+    return Card({ title: 'Release history', subtitle: 'How many old versions of each site stay on the server for rollback.' }, box);
+  }
   function appAddressCard() {
     const box = h('div', {});
     api('/api/app-address').then((r) => {
@@ -461,7 +471,7 @@ export function SettingsPage({ view = 'settings' } = {}) {
     { id: 'account', label: 'Account and security', cards: [accountCard, loginMode ? TwoFactorCard() : null, isSuper && loginMode ? PolicyCard() : null, isSuper && loginMode ? SsoCard() : null] },
     { id: 'server', label: 'Server connection', cards: [connectionCard, isSuper && loginMode ? appAddressCard() : null] },
     { id: 'monitoring', label: 'Monitoring', cards: [carePrefsCard(), isSuper ? uptimeCard() : null] },
-    { id: 'performance', label: 'Performance', cards: [perfCard()] },
+    { id: 'performance', label: 'Performance', cards: [perfCard(), releasesCard()] },
     { id: 'api', label: 'API keys and AI', cards: [apiKeysCard, mcpCard()] },
     { id: 'about', label: 'Appearance and about', cards: [Card({ title: 'Appearance' }, theme), aboutCard] },
   ]).map((g) => Object.assign(g, { cards: g.cards.filter(Boolean) })).filter((g) => g.cards.length);

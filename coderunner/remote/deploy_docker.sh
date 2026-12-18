@@ -67,8 +67,8 @@ if [ "$OK" = 0 ]; then
   exit 4
 fi
 
-# keep the three newest releases and their images
-ls -1dt /srv/$NAME/releases/* | tail -n +4 | while read -r old; do
+# keep the live release and the newest __KEEP__ before it, with their images
+ls -1dt /srv/$NAME/releases/* | tail -n +$((__KEEP__ + 2)) | while read -r old; do
   sudo docker rmi "shiplane/$NAME:$(basename "$old")" >/dev/null 2>&1 || true
   sudo rm -rf "$old"
 done

@@ -35,7 +35,8 @@ if [ "$TYPE" = php ]; then sudo chown -R www-data:www-data "$REL"; else sudo cho
 sudo chmod -R a+rX "$REL"
 PREV=$(readlink -f /srv/$NAME/current 2>/dev/null || true)
 sudo ln -sfn "$REL" /srv/$NAME/current
-ls -1dt /srv/$NAME/releases/* | tail -n +4 | xargs -r sudo rm -rf
+# the new release is live: keep it and the newest __KEEP__ before it
+ls -1dt /srv/$NAME/releases/* | tail -n +$((__KEEP__ + 2)) | xargs -r sudo rm -rf
 
 if [ "$SVC" = true ]; then
   id app_$NAME >/dev/null 2>&1 || sudo useradd -r -s /usr/sbin/nologin app_$NAME

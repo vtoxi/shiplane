@@ -176,6 +176,8 @@ tool('shiplane_server_service', 'w', 'POST', '/api/server/service', 'Start, stop
 tool('shiplane_server_container', 'w', 'POST', '/api/server/container', 'Start, stop or restart a Docker container.', name=P('string', 'Container', True), action=P('string', 'What to do', True, ['start', 'stop', 'restart']))
 tool('shiplane_server_upgrade', 'w', 'POST', '/api/server/upgrade', 'Install pending operating system package upgrades (apt). Returns the log.')
 tool('shiplane_disk_clean', 'w', 'POST', '/api/disk/clean', 'Free disk space safely (journal, apt cache, old releases...). Pass `what` from shiplane_disk.', what=P('string', 'Which cleanup', True))
+tool('shiplane_releases', 'r', 'GET', '/api/releases', 'How many earlier releases each site keeps next to the live one.')
+tool('shiplane_releases_set', 'w', 'POST', '/api/releases', 'Set how many earlier releases each site keeps (1-20). Older ones are deleted at the next deploy.', keep=P('integer', 'Earlier releases to keep', True))
 tool('shiplane_perf_trim', 'w', 'POST', '/api/perf/trim', 'Trim the app\'s own logs, jobs and caches now.')
 tool('shiplane_cron', 'r', 'GET', '/api/cron', 'Scheduled tasks (cron) of a site.', name=P('string', 'Site name'))
 tool('shiplane_cron_add', 'w', 'POST', '/api/cron/add', 'Add a scheduled task to a site.', name=NAME, schedule=P('string', 'Cron schedule, e.g. "30 3 * * *"', True), command=P('string', 'The command', True))
