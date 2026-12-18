@@ -352,7 +352,7 @@ def site_action(cfg, a):
         rel = str(a.get('release', ''))
         if not config.REL_RE.match(rel):
             raise ValueError('bad release')
-        return run(cfg, 'bash -s', inp=script('activate.sh').replace('__NAME__', name).replace('__REL__', rel).encode())
+        return run(cfg, 'bash -s', inp=script('activate.sh').replace('__NAME__', name).replace('__REL__', rel).encode(), timeout=240)
     if act == 'delete':
         if a.get('confirm') != name:
             raise ValueError('type the site name to confirm deletion')
@@ -449,7 +449,7 @@ def run_command(cfg, a):
     name, cmd = _name(a.get('name', '')), str(a.get('command') or '').strip()
     if not cmd or len(cmd) > 2000 or '\0' in cmd:
         raise ValueError('Type a command (up to 2000 characters)')
-    return run(cfg, 'bash -s', inp=script('runcmd.sh').replace('__NAME__', name).replace('__CMD__', q(cmd)).encode(), timeout=330)
+    return run(cfg, 'bash -s', inp=script('runcmd.sh').replace('__NAME__', name).replace('__CMD__', q(cmd)).encode(), timeout=240)
 
 
 def rename_host(cfg, a):
