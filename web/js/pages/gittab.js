@@ -77,6 +77,14 @@ export function GitTab(site) {
     const build = Select({ options: BUILDS, value: g ? g.build : 'none' });
     const buildCmd = Input({ value: g ? g.build_cmd || '' : '', placeholder: 'npm ci && npm run build', mono: true });
     const output = Input({ value: g ? g.output : '', placeholder: 'dist (empty = the whole repository)', mono: true });
+    const warn = h('div', {});
+    const paintWarn = () => {
+      const o = output.value.trim().replace(/^\.?\/+|\/+$/g, '');
+      // a Node site runs from the published folder, so it needs package.json there; a build folder like "build" has none
+      fill(warn, site.type === 'node' && o && o !== '.' ? Alert({ tone: 'warn', title: 'Node sites run from this folder' }, `Only "${o}" is published, and it usually has no package.json, so the site will not start. Leave the folder empty to publish the whole repository, unless "${o}" really holds a package.json.`) : null);
+    };
+    output.addEventListener('input', paintWarn);
+    paintWarn();
     const save = Button({ label: g ? 'Save changes' : 'Connect repository', variant: 'primary', onClick: () => busy(save, async () => {
       const r = await attempt(api('/api/git/save', { name: site.name, repo: repo.value, branch: branch.value, build: build.value, build_cmd: buildCmd.value, output: output.value }), g ? 'Saved' : 'Connected');
       if (!r) return;
@@ -87,7 +95,7 @@ export function GitTab(site) {
         Field({ label: 'Repository address', hint: 'HTTPS for public repositories. For a private one use the SSH address (git@github.com:you/project.git) and a deploy key.' }, repo),
         h('div', { class: 'grid gap-4 sm:grid-cols-2' }, Field({ label: 'Branch' }, branch), Field({ label: 'Build' }, build)),
         Field({ label: 'Build commands', hint: 'Only used with "My own commands". Run in the repository as an unprivileged user. Command and Docker sites build themselves when deployed, so leave this on No build for them.' }, buildCmd),
-        Field({ label: 'Folder to publish', hint: 'Where the finished site is after the build, for example dist or build. Leave empty to publish the whole repository.' }, output),
+        Field({ label: 'Folder to publish', hint: 'Where the finished site is after the build, for example dist or build. Leave empty to publish the whole repository.' }, output), warn,
         h('div', {}, save));
     return Fold('Repository and build', `${g.repo} · ${g.branch} · ${(BUILDS.find((b) => b.value === g.build) || BUILDS[0]).label.split(':')[0]}`, body);
   }
