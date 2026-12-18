@@ -67,7 +67,7 @@ def tick(m=None, now=NOW, out=None, status=None, runner=no_runner):
 
 # ------------------------------------------------------------------ settings
 def test_all_alerts_are_on_until_switched_off():
-    assert watch.enabled() == {k: True for k in watch.KINDS} and len(watch.KINDS) == 6
+    assert watch.enabled() == {k: True for k in watch.KINDS} and len(watch.KINDS) == 7
     out = watch.set_enabled({'oom': False, 'reboot': 0})
     assert out['oom'] is False and out['reboot'] is False and out['disk_forecast'] is True and watch.enabled() == out
     assert watch.set_enabled({'oom': True})['oom'] is True and watch.set_enabled({})['reboot'] is False
@@ -250,6 +250,19 @@ def test_out_of_memory_and_reboot_alerts():
     off = dict(on, oom=False, reboot=False)
     assert watch._hourly({}, CFG, NOW, off, out, runner) == ''
     assert 'journalctl -k' in watch.HOURLY and 'reboot-required' in watch.HOURLY
+
+
+def test_postgres_connection_pool_alert():
+    state, out, on = {}, Out(), watch.enabled()
+    busy = lambda c, cmd, timeout=0: (0, 'OOM=0\nPGCONN=100/100 shop\nREBOOT=0\n')  # noqa: E731
+    text = watch._hourly(state, CFG, NOW, on, out, busy)
+    assert '100 of 100 connections' in text and 'most from shop' in text and len(out.sent) == 1
+    ok = lambda c, cmd, timeout=0: (0, 'OOM=0\nPGCONN=61/100 shop\nREBOOT=0\n')  # noqa: E731
+    assert watch._hourly({}, CFG, NOW, on, out, ok) == ''                       # 61% is fine
+    assert 'back to a safe level' in watch._hourly(state, CFG, NOW + 3600, on, out, ok)
+    assert watch._hourly({}, CFG, NOW, dict(on, db_connections=False), out, busy) == ''
+    assert watch._hourly({}, CFG, NOW, on, out, lambda c, cmd, timeout=0: (0, 'OOM=0\nREBOOT=0\n')) == ''   # no PostgreSQL here
+    assert 'psql' in watch.HOURLY
 
 
 # ------------------------------------------------------------------ the whole pass

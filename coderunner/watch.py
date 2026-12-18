@@ -19,6 +19,7 @@ KINDS = {   # id -> (label shown in Settings)
     'high_load': 'The server is overloaded for several minutes',
     'oom': 'Linux ran out of memory and stopped a program',
     'reboot': 'A restart is needed to finish security updates',
+    'db_connections': 'PostgreSQL is using 80% or more of its connection limit',
 }
 SAMPLES = 120            # disk samples kept: 30 days at four a day
 SAMPLE_EVERY = 6 * 3600
@@ -26,6 +27,7 @@ MIN_SPAN = 2 * 86400     # a trend needs at least two days of samples
 HORIZON_DAYS = 7
 CERT_DAYS = 14
 LOAD_ROUNDS = 3          # overloaded for this many rounds in a row
+PG_PERCENT = 80          # PostgreSQL connections in use, as % of max_connections
 CRASHES = 3              # restarts between two rounds that count as a loop
 COOLDOWN = 86400         # a condition that stays true is repeated once a day, no more
 _lock = threading.Lock()
@@ -158,6 +160,7 @@ def _certs(state, cfg, now, on, send):
 
 HOURLY = ('echo "OOM=$(journalctl -k --since \'-65 min\' --no-pager 2>/dev/null | grep -c \'Out of memory\')"; '
           'journalctl -k --since \'-65 min\' --no-pager 2>/dev/null | grep -o \'Killed process [0-9]* ([^)]*)\' | tail -3; '
+          'command -v psql >/dev/null && sudo -n -u postgres psql -Atc "select \'PGCONN=\'||count(*)||\'/\'||current_setting(\'max_connections\')||\' \'||coalesce((select datname from pg_stat_activity where datname is not null group by datname order by count(*) desc limit 1),\'\') from pg_stat_activity" 2>/dev/null; '
           'test -f /var/run/reboot-required && echo REBOOT=1 || echo REBOOT=0')
 
 
@@ -170,7 +173,12 @@ def _hourly(state, cfg, now, on, send, runner=run):
     sent = _signal(state, 'oom', on['oom'] and bool(oom and int(oom.group(1))), '[Shiplane] The server ran out of memory and Linux stopped %s. Add swap (Server care) or more memory.' % victims,
                    '[Shiplane] No memory kills in the last hour', now, send)
     reboot = _signal(state, 'reboot', on['reboot'] and 'REBOOT=1' in out, '[Shiplane] The server needs a restart to finish security updates (Server page).', '[Shiplane] The restart has been done', now, send)
-    return ' '.join(t for t in (sent, reboot) if t)
+    pg = re.search(r'PGCONN=(\d+)/(\d+) (\S*)', out)
+    used, cap = (int(pg.group(1)), int(pg.group(2))) if pg else (0, 1)
+    conns = _signal(state, 'db_connections', on['db_connections'] and 100 * used >= PG_PERCENT * cap,
+                    '[Shiplane] PostgreSQL has %d of %d connections in use%s. Apps may start failing: lower the pool size in the busiest app or raise max_connections.' % (used, cap, ' (most from %s)' % pg.group(3) if pg and pg.group(3) else ''),
+                    '[Shiplane] PostgreSQL connections are back to a safe level', now, send)
+    return ' '.join(t for t in (sent, reboot, conns) if t)
 
 
 def tick(cfg, metrics, now=None, send=alerts.notify, status=None, runner=run):
