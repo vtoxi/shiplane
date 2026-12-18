@@ -185,6 +185,18 @@ def test_every_tool_points_at_a_real_route():
 
 
 def test_settings_can_come_from_an_env_file():
+    sd = os.path.join(ROOT, 'scripts', '.env')
+    aside = sd + '.test-aside'
+    if os.path.exists(sd):                                                             # a real scripts/.env of this checkout would answer for every "no settings" case: set it aside
+        os.replace(sd, aside)
+    try:
+        _env_file_cases()
+    finally:
+        if os.path.exists(aside):
+            os.replace(aside, sd)
+
+
+def _env_file_cases():
     d = tempfile.mkdtemp()
     f = os.path.join(d, 'shiplane.env')
     open(f, 'w').write('# comment\nexport SHIPLANE_URL="%s"\nSHIPLANE_KEY=%s  # inline\nOTHER_SECRET=nope\n' % (URL, KEY))
