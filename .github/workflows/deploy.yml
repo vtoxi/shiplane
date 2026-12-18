@@ -17,6 +17,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: Only check that the secrets and variables are set (no tests, no deploy)
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-production
@@ -26,11 +31,46 @@ permissions:
   contents: read
 
 jobs:
+  # Runs first and lists EVERYTHING that is missing at once, before the tests spend minutes only to fail at the first empty setting.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+    steps:
+      - name: List missing secrets and variables
+        run: |
+          base="${{ github.server_url }}/${{ github.repository }}/settings"
+          missing=""
+          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || missing="$missing\n  secret   $v   -> $base/secrets/actions"
+          done
+          for v in DEPLOY_DOMAIN ADMIN_EMAIL; do
+            case "${!v}" in
+              "") missing="$missing\n  variable $v   -> $base/variables/actions";;
+              *CHANGE-ME*) missing="$missing\n  variable $v still has the placeholder CHANGE-ME   -> $base/variables/actions";;
+            esac
+          done
+          if [ -n "$missing" ]; then
+            printf "Missing before this can deploy:$missing\n\nOr run: python scripts/setup_github_deploy.py (see docs/github-actions.md)\n"
+            echo "::error title=Deploy is not set up::Missing settings, see the log for the list and links"
+            exit 1
+          fi
+          echo "All deploy settings are present."
+
   test:
+    needs: preflight
+    if: ${{ !inputs.check_only }}
     uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: test
+    if: ${{ !inputs.check_only }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20

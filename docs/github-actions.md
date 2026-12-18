@@ -88,6 +88,15 @@ If the Shiplane repository is private, the reusable workflow cannot be called fr
 
 Deploy a second site of the same type (for example `my-site-staging`) from a pull request or a branch, check it, then use **Promote to production** on its Manage tab in Shiplane.
 
+## Check the setup before deploying
+
+Every run of `deploy` starts with a `preflight` job (a few seconds) that lists **all** missing secrets and variables at once, each with a link to the page where it is set, before the tests run:
+
+- secrets: `https://github.com/OWNER/REPO/settings/secrets/actions`
+- variables: `https://github.com/OWNER/REPO/settings/variables/actions`
+
+To check without deploying, open the Actions tab, pick `deploy`, **Run workflow** and tick **Only check that the secrets and variables are set**; green means everything is set.
+
 ## Troubleshooting
 
 | Message | Meaning |
