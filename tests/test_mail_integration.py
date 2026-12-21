@@ -303,18 +303,24 @@ def test_10_outgoing_mail_is_signed_with_dkim():
     if not rspamd_up():
         print('(rspamd is not running here: the DKIM check is skipped)')
         return
+    prev = sh('postconf', '-h', 'defer_transports').stdout.strip()
+    sh('postconf', '-e', 'defer_transports = smtp')                                                                      # keep the message queued (the .invalid domain would bounce at once)
     sh('postfix', 'reload')
     time.sleep(1)
-    submit('alice@' + DOMAIN, 'a-brand-new-pass-9', 'alice@' + DOMAIN, 'friend@unreachable-example.invalid', 'please sign me')
     ids = []
-    for _ in range(30):                                                                                                 # the queue can take a while to show it on a busy runner
-        time.sleep(1)
-        q = sh('postqueue', '-j').stdout.splitlines()
-        ids = [__import__('json').loads(l)['queue_id'] for l in q if 'unreachable-example.invalid' in l]
-        if ids:
-            break
-    assert ids, 'the outgoing message is not in the queue'
-    raw = sh('postcat', '-q', ids[0]).stdout
+    try:
+        submit('alice@' + DOMAIN, 'a-brand-new-pass-9', 'alice@' + DOMAIN, 'friend@unreachable-example.invalid', 'please sign me')
+        for _ in range(30):                                                                                             # the queue can take a while to show it on a busy runner
+            time.sleep(1)
+            q = sh('postqueue', '-j').stdout.splitlines()
+            ids = [__import__('json').loads(l)['queue_id'] for l in q if 'unreachable-example.invalid' in l]
+            if ids:
+                break
+        assert ids, 'the outgoing message is not in the queue: ' + sh('postqueue', '-p').stdout[-400:] + sh('tail', '-n', '25', '/var/log/mail.log').stdout
+        raw = sh('postcat', '-q', ids[0]).stdout
+    finally:
+        sh('postconf', '-e', 'defer_transports = ' + prev)
+        sh('postfix', 'reload')
     assert 'DKIM-Signature:' in raw and 'd=test.example' in raw and 's=mail' in raw, raw[:600]                          # signed for the sending domain with its selector
 
 
