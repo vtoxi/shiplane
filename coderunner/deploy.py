@@ -170,7 +170,7 @@ def deploy_script(app, user):
     if t in ('node', 'command'):
         env += ['setenv PORT %s' % q(app['port']), "setenv HOST '127.0.0.1'"]
     if t == 'static':
-        body = '\troot * /srv/%s/current\n\tencode gzip\n\ttry_files {path} /index.html\n\tfile_server' % app['name']
+        body = '\troot * /srv/%s/current\n\tencode gzip\n\ttry_files {path} {path}/index.html /index.html\n\tfile_server' % app['name']
     elif t == 'php':
         https = '' if app.get('direct') else ' {\n\t\tenv HTTPS on\n\t}'   # behind the tunnel Caddy only sees http
         body = '\troot * /srv/%s/current\n\tencode gzip\n\tphp_fastcgi unix//run/php/php-fpm.sock%s\n\tfile_server' % (app['name'], https)

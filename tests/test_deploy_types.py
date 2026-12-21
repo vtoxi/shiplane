@@ -71,7 +71,7 @@ def test_php_script_serves_through_php_fpm_without_a_service():
 
 def test_other_types_keep_their_behaviour():
     st = rendered(type='static')
-    assert 'try_files {path} /index.html' in st and 'php_fastcgi' not in st
+    assert 'try_files {path} {path}/index.html /index.html' in st and 'php_fastcgi' not in st
     nd = rendered(type='node', port=5000, start='app.js', env={'K': 'v'}, redirectFrom=['www.demo.example.com'])
     assert 'reverse_proxy 127.0.0.1:5000' in nd and "setenv PORT 5000" in nd and "setenv K v" in nd and 'redir https://demo.example.com{uri} permanent' in nd
     dn = rendered(type='dotnet', port=5001, dll='Api.dll')
