@@ -103,7 +103,14 @@ jobs:
           [ -n "$SSH_KEY" ] || { echo "::error::DEPLOY_SSH_KEY is not set"; exit 1; }
           [ -n "$KNOWN_HOSTS" ] || { echo "::error::DEPLOY_KNOWN_HOSTS is not set. Run: ssh-keyscan -p $DEPLOY_PORT $DEPLOY_HOST"; exit 1; }
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key      # a key pasted from Windows carries CR line endings, which ssh cannot read
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /tmp/deploy_key.pub 2>/tmp/deploy_key.err; then
+            echo "::error title=DEPLOY_SSH_KEY is not a usable private key::ssh-keygen says: $(cat /tmp/deploy_key.err). Set the secret from the file (gh secret set DEPLOY_SSH_KEY < deploy_key) so every line, the BEGIN and END lines included, is kept; do not use the .pub file."
+            exit 1
+          fi
+          echo "Deploy key fingerprint: $(ssh-keygen -lf /tmp/deploy_key.pub | cut -d' ' -f2); its public key must be in authorized_keys of $DEPLOY_USER:"
+          cat /tmp/deploy_key.pub
+          rm -f /tmp/deploy_key.pub /tmp/deploy_key.err
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
           # the installer reads its SSH settings from server.json (git-ignored, lives only on this runner)
           python - <<'PY'
