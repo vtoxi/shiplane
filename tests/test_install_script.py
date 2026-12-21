@@ -143,5 +143,31 @@ def test_public_check_retries_then_reports_the_reason():
     assert not ok and 'not with the app' in msg and 'ports 80 and 443' in msg
 
 
+class _P:
+    def __init__(self, out, rc):
+        import io
+        self.stdout, self._rc = io.BytesIO(out), rc
+    def wait(self):
+        return self._rc
+
+
+def _check_ssh(out, rc):
+    real, inst.popen = inst.popen, lambda cfg, cmd, stdin=True: _P(out, rc)
+    try:
+        inst.check_ssh({'user': 'root', 'host': 'srv.example'})
+    except SystemExit as e:
+        return str(e)
+    finally:
+        inst.popen = real
+    return None
+
+
+def test_a_refused_ssh_login_shows_ssh_own_message_and_a_hint():
+    msg = _check_ssh(b'root@srv.example: Permission denied (publickey).', 255)
+    assert 'Permission denied (publickey)' in msg and 'authorized_keys' in msg and 'root' in msg
+    assert 'not trusted' in _check_ssh(b'Host key verification failed.', 255)
+    assert _check_ssh(b'shiplane-ssh-ok\n', 0) is None
+
+
 if __name__ == '__main__':
     run_tests(dict(globals()))

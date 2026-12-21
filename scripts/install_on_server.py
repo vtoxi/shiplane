@@ -222,6 +222,19 @@ def behind_origin():
         return 0
 
 
+def check_ssh(cfg):
+    """Log in once before anything is packed or uploaded, so a refused key or a wrong host shows ssh's own message."""
+    p = popen(cfg, 'echo shiplane-ssh-ok', stdin=False)
+    out = p.stdout.read().decode('utf-8', 'replace').strip()
+    if p.wait() or 'shiplane-ssh-ok' not in out:
+        hint = ''
+        if 'publickey' in out or 'Permission denied' in out:
+            hint = '\nThe server did not accept this login: add the public key to ~/.ssh/authorized_keys of user "%s" (and check that the user may log in over ssh).' % cfg['user']
+        elif 'Host key verification failed' in out or 'REMOTE HOST IDENTIFICATION' in out:
+            hint = '\nThe host key is not trusted: check DEPLOY_KNOWN_HOSTS / known_hosts holds the key of %s.' % cfg['host']
+        sys.exit('stopped: cannot log in to %s@%s over ssh:\n%s%s' % (cfg['user'], cfg['host'], out or '(no output)', hint))
+
+
 def preflight(cfg, domain, direct_https, resolve=socket.gethostbyname, reach=None):
     """(problems, warnings) found before anything is uploaded. Problems stop the install, warnings only inform."""
     problems, warns = [], []
@@ -281,6 +294,7 @@ def main():
     except ValueError as e:
         sys.exit(str(e))
 
+    check_ssh(cfg)
     problems, warns = preflight(cfg, args.domain.strip().lower(), args.direct_https)
     for w in warns:
         print('warning: ' + w)
@@ -290,9 +304,13 @@ def main():
     tgz = pack()
     print('Uploading %.2f MB to %s ...' % (os.path.getsize(tgz) / 1e6, cfg['host']))
     p = popen(cfg, 'cat > /tmp/coderunner.tgz')
-    with open(tgz, 'rb') as f:
-        shutil.copyfileobj(f, p.stdin)
-    p.stdin.close()
+    try:
+        with open(tgz, 'rb') as f:
+            shutil.copyfileobj(f, p.stdin)
+        p.stdin.close()
+    except (BrokenPipeError, OSError):                                  # ssh ended early: its own message says why
+        p.wait()
+        sys.exit('upload failed: ' + p.stdout.read().decode(errors='replace'))
     if p.wait():
         sys.exit('upload failed: ' + p.stdout.read().decode(errors='replace'))
     os.remove(tgz)
