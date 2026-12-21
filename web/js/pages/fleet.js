@@ -31,8 +31,8 @@ export function FleetPage() {
     await load();
   }
 
-  function edit(s) {
-    const f = { name: Input({ value: s ? s.name : '', placeholder: 'web-1' }), host: Input({ value: s ? s.host : '', placeholder: 'server.example.com', mono: true }), user: Input({ value: s ? s.user : 'root', mono: true }),
+  function edit(s, seed) {                                  // seed: {name, host} from a cloud account, to prefill a new server
+    const f = { name: Input({ value: s ? s.name : (seed ? seed.name : ''), placeholder: 'web-1' }), host: Input({ value: s ? s.host : (seed ? seed.host : ''), placeholder: 'server.example.com', mono: true }), user: Input({ value: s ? s.user : 'root', mono: true }),
       port: Input({ type: 'number', value: String(s ? s.port : 22) }), auth: Select({ value: s ? s.auth : 'key', options: [{ value: 'key', label: 'SSH key' }, { value: 'password', label: 'Password' }] }),
       keyId: Select({ value: s && s.key_id ? s.key_id : (keys.length && !s ? keys[0].id : ''), options: keys.map((k) => ({ value: k.id, label: `${k.name} (${k.fingerprint.slice(7, 19)})` })).concat([{ value: '', label: 'A key file on the Shiplane host (path)' }]) }),
       key: Input({ value: s && s.key ? s.key : '~/.ssh/id_ed25519', mono: true }), pw: Input({ type: 'password', placeholder: s && s.hasPassword ? 'saved - leave empty to keep' : '', autocomplete: 'off' }) };
@@ -101,13 +101,28 @@ export function FleetPage() {
       } })] });
   }
 
+  const safeName = (n) => String(n || 'server').replace(/[^A-Za-z0-9 ._-]/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 40) || 'server';
+
   async function showServers(c) {
     const r = await attempt(api('/api/clouds/servers?id=' + encodeURIComponent(c.id)));
-    if (r) showText({ title: `Servers in ${c.name}`, description: 'Use the IP when you add a server above.', text: r.servers.length ? r.servers.map((s) => `${s.name}  ${s.ip}  ${s.status}  ${s.size}`).join('\n') : 'No servers in this account.' });
+    if (!r) return;
+    const have = new Set(rows.map((x) => x.host));
+    const m = openModal({ title: `Servers in ${c.name}`, size: 'lg',
+      description: 'Add to Shiplane opens the Add a server form filled in; you pick how to sign in and save it.',
+      body: Table({
+        columns: [
+          { label: 'Server', render: (x) => h('div', {}, h('div', { class: 'font-medium' }, x.name), h('div', { class: 'font-mono text-xs text-muted' }, x.ip || 'no public IP')) },
+          { label: 'Status', class: 'text-muted', render: (x) => x.status || '-' },
+          { label: 'Size', class: 'text-muted', render: (x) => x.size || '-' },
+          { label: '', class: 'text-right', render: (x) => (have.has(x.ip) ? Badge('in Shiplane', 'ok')
+            : x.ip ? Button({ label: 'Add to Shiplane', icon: 'plus', size: 'sm', onClick: () => { m.close(); edit(null, { name: safeName(x.name), host: x.ip }); } }) : '') },
+        ],
+        rows: r.servers, empty: EmptyState({ icon: 'server', title: 'No servers', body: 'This account has no servers.' }),
+      }) });
   }
 
   function cloudsCard() {
-    return Card({ title: 'Cloud accounts', subtitle: 'Hetzner, DigitalOcean, Vultr, Linode and Cloudflare accounts, as many as you like. Tokens are stored encrypted and never shown again.',
+    return Card({ title: 'Cloud accounts', subtitle: `${cl.providers.map((p) => p.label).join(', ')}: as many accounts as you like. Tokens are stored encrypted and never shown again. Open an account's servers to add them to Shiplane.`,
       actions: Button({ label: 'Add an account', icon: 'plus', size: 'sm', onClick: addCloud }), bodyClass: '' },
       Table({
         columns: [
