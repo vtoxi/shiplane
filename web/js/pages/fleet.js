@@ -87,10 +87,14 @@ export function FleetPage() {
     const provider = Select({ value: cl.providers[0].id, options: cl.providers.map((p) => ({ value: p.id, label: p.label })) });
     const name = Input({ placeholder: 'personal' });
     const token = Input({ type: 'password', placeholder: 'API token', autocomplete: 'off', mono: true });
+    const tokenLabel = h('label', { class: 'label' }, 'API token');
     const help = h('p', { class: 'text-sm text-muted' });
-    const sync = () => { help.textContent = cl.providers.find((p) => p.id === provider.value).help; };
+    const sync = () => {                                   // each provider names what to paste (some need several values in one line)
+      const p = cl.providers.find((x) => x.id === provider.value);
+      help.textContent = p.help; tokenLabel.textContent = p.token_label; token.placeholder = p.placeholder;
+    };
     provider.addEventListener('change', sync); sync();
-    const m = openModal({ title: 'Add a cloud account', body: h('div', { class: 'space-y-4' }, Field({ label: 'Provider' }, provider), Field({ label: 'Name', hint: 'Your label, e.g. the account or project.' }, name), help, Field({ label: 'API token', hint: 'Tested now, then stored encrypted and never shown again.' }, token)),
+    const m = openModal({ title: 'Add a cloud account', body: h('div', { class: 'space-y-4' }, Field({ label: 'Provider' }, provider), Field({ label: 'Name', hint: 'Your label, e.g. the account or project.' }, name), help, h('div', {}, tokenLabel, token, h('p', { class: 'hint' }, 'Tested now, then stored encrypted and never shown again.'))),
       actions: [Button({ label: 'Test and save', variant: 'primary', onClick: async () => {
         const r = await attempt(api('/api/clouds/add', { provider: provider.value, name: name.value, token: token.value }), 'Account saved');
         if (r) { m.close(); await load(); }

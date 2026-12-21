@@ -284,7 +284,7 @@ tool('shiplane_connection_set', 'd', 'POST', '/api/config', 'CHANGE which server
 tool('shiplane_fleet', 'r', 'GET', '/api/fleet', 'The servers this Shiplane knows about.')
 tool('shiplane_fleet_overview', 'r', 'GET', '/api/fleet/overview', 'Health of every server at a glance.')
 tool('shiplane_sshkeys', 'r', 'GET', '/api/sshkeys', 'Stored SSH keys (names and fingerprints only).')
-tool('shiplane_clouds', 'r', 'GET', '/api/clouds', 'Saved cloud accounts (Hetzner, DigitalOcean, Vultr, Linode, Cloudflare); names only, never tokens.')
+tool('shiplane_clouds', 'r', 'GET', '/api/clouds', 'Saved cloud accounts (Hetzner, DigitalOcean, Vultr, Linode, Scaleway, UpCloud, AWS EC2, Azure, OVHcloud, Cloudflare); names only, never tokens.')
 tool('shiplane_clouds_servers', 'r', 'GET', '/api/clouds/servers', 'Live servers (name, IP, status, size) of one cloud account.', id=P('string', 'Cloud account id', True))
 tool('shiplane_sso', 'r', 'GET', '/api/sso', 'Single sign-on settings (secrets hidden).')
 tool('shiplane_app_address', 'r', 'GET', '/api/app-address', 'The address this Shiplane itself is served on.')

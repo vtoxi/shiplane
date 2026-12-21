@@ -428,6 +428,22 @@ The log shows two things: the **sign-in link** (open it on that computer: `http:
 
 **Route 53 and DigitalOcean** ([Integrations, DNS providers](#/integrations?tab=dns), one card each; the server's public IP is filled in for you) map hostnames without a tunnel: an A record points the hostname at the server's public IP and the site is served directly with its own certificate, so ports 80 and 443 must be open (DNS page, Direct HTTPS). Route 53 takes an IAM access key allowed `route53:ListHostedZones`, `route53:ListResourceRecordSets` and `route53:ChangeResourceRecordSets`; DigitalOcean takes an API token with domain read/write. The credentials are checked, stored only in `dnsproviders.json` (owner-only) and never shown again. On the Deploy page, **Add an A record** creates the record when it is missing and never overwrites one pointing elsewhere; deleting a site can remove records that point at this server.
 
+## Cloud accounts
+
+On the Servers page, **Cloud accounts** keeps one token per account (you can add several per provider). **Test and save** checks the credentials with the provider first; they are stored encrypted and never shown again. **Servers** lists the account's live servers (name, IP, status, size).
+
+| Provider | What to paste | Needs |
+|---|---|---|
+| Hetzner Cloud, DigitalOcean, Vultr, Linode | the API token | read access |
+| Scaleway | the secret key (a UUID) | read access to Instances |
+| UpCloud | `username:password` of an API subaccount | "Allow API connections" and this host's IP allowed |
+| Amazon Web Services | `ACCESS_KEY_ID:SECRET_ACCESS_KEY:region` | an IAM user allowed `ec2:DescribeInstances` only |
+| Microsoft Azure | `TENANT_ID:CLIENT_ID:CLIENT_SECRET:SUBSCRIPTION_ID` | an app registration with the Reader role; public IPs are not listed |
+| OVHcloud (Europe) | `APPLICATION_KEY:APPLICATION_SECRET:CONSUMER_KEY` | a consumer key allowed `GET /cloud/*`; Public Cloud instances |
+| Cloudflare | an API token | only checked here (DNS and tunnel use the Cloudflare card) |
+
+Google Cloud and Oracle Cloud are not supported yet: they sign every request with an RSA key, which needs more than the standard library this app is limited to.
+
 ## Your own nameservers (DNS)
 
 [DNS hosting](#/dns) (super admins) runs authoritative DNS for your domains on the server with NSD, a very small DNS server (installed the first time you press Apply). **Setup:** choose your nameserver names (for example ns1.example.com and ns2.example.com), see the server's state, and press **Apply to the server**. **Zones:** add a domain (it starts with your nameservers and the bare name and www pointing at the server) and edit A, AAAA, CNAME, MX, TXT and NS records. Changes are saved at once and go live on the next Apply; every zone is checked with `nsd-checkzone` first, so a typo cannot replace working DNS. At your registrar you then create glue records for the nameservers and switch the domain to them.
