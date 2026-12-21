@@ -13,6 +13,7 @@ OPTIONS = (60, 120, 300, 600, 900, 1800, 3600)   # seconds between site checks t
 DEFAULT_INTERVAL = 300
 HEALTH_FILE = os.path.join(config.DATA, 'health.json')
 CODES = {}              # host -> (HTTP status of the last probe, or 'err'; time)
+ORIGIN = {}             # site -> HTTP status the server itself gives for it (from the shared status), to tell an edge problem from a site problem
 STATE = {}              # site -> {host, points: [[ts, ms or None]], up, fails}
 _lock = threading.Lock()
 
@@ -148,7 +149,16 @@ def _record(name, host, ms, now, limit):
         elif s['fails'] >= 2 and s['up']:   # two misses in a row, so one blip does not raise an alarm
             s['up'] = False
             activity.log('site-down', name, host, 'monitor', False)
-            alerts.notify('[Shiplane] DOWN: %s (%s) failed two checks in a row' % (name, host), site=name)
+            alerts.notify('[Shiplane] DOWN: %s (%s) failed two checks in a row%s' % (name, host, _where(name, host)), site=name)
+
+
+def _where(name, host):
+    """' ...' sentence saying which side is broken: the public address fails while the server itself answers means Cloudflare, the tunnel or DNS, not the site."""
+    pub, origin = (CODES.get(host) or (None,))[0], ORIGIN.get(name)
+    shown = 'no answer' if pub in (None, 'err') else 'HTTP %s' % pub
+    if isinstance(origin, int) and 0 < origin < 500:
+        return '. The server itself answers (HTTP %d) but the public address gives %s: the fault is between visitors and the server (Cloudflare, the tunnel or DNS), not the site.' % (origin, shown)
+    return '. Public address: %s.' % shown
 
 
 def check_now(name, host, probe=probe):
@@ -196,6 +206,8 @@ def _sites(cfg):
     sites = [s for s in deploy.status(cfg)['sites'] if s.get('hostname') and '*' not in s['hostname']]
     alerts.OWNERS.clear()
     alerts.OWNERS.update({s['name']: (s.get('meta') or {}).get('deployedBy', '') for s in sites})     # who deployed what, from each site's saved details
+    ORIGIN.clear()
+    ORIGIN.update({s['name']: s.get('local_http') for s in sites})
     return {s['name']: s['hostname'] for s in sites}
 
 

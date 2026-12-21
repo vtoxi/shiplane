@@ -167,6 +167,23 @@ def test_sites_remembers_who_deployed_what_for_the_alerts():
 
 
 
+def test_down_alert_says_whether_the_edge_or_the_site_is_broken():
+    sent, real = [], monitor.alerts.notify
+    monitor.alerts.notify = lambda text, site=None: sent.append(text)
+    monitor.CODES['shop.example.com'] = (503, 0)
+    monitor.ORIGIN.clear()
+    monitor.ORIGIN['shop'] = 200                                      # the server answers, the public address does not
+    for _ in range(2):
+        monitor._record('shop', 'shop.example.com', None, 100, 10)
+    assert 'DOWN' in sent[0] and 'server itself answers (HTTP 200)' in sent[0] and 'HTTP 503' in sent[0] and 'Cloudflare' in sent[0], sent
+    monitor.ORIGIN['blog'] = 502                                      # the site is broken too: no edge hint
+    monitor.CODES['blog.example.com'] = (502, 0)
+    for _ in range(2):
+        monitor._record('blog', 'blog.example.com', None, 100, 10)
+    assert 'Cloudflare' not in sent[1] and 'Public address: HTTP 502' in sent[1], sent
+    monitor.alerts.notify = real
+
+
 def test_check_now_records_one_site_like_a_scheduled_check():
     monitor.STATE.clear()
     monitor.STATE['other'] = {'host': 'o.example.com', 'points': [[1, 5]], 'up': True, 'fails': 0}
