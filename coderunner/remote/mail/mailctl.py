@@ -563,22 +563,32 @@ def status():
 
 def test_port25():
     """Can this server send mail the normal way? Many hosts (Hetzner, AWS, Google, Azure) block outgoing port 25 until you ask."""
+    import threading
     targets = ['gmail-smtp-in.l.google.com', 'mx1.mail.icloud.com', 'mx.mail.yahoo.com']
     out = []
     end = time.time() + 24                                                  # the whole probe stays well under the caller's 40 s
+
+    def attempt(t, box):                                                    # a DNS lookup ignores socket timeouts, so each try runs in a thread the deadline can walk away from
+        try:
+            with socket.create_connection((t, 25), timeout=5) as s:
+                s.settimeout(5)
+                box.append({'host': t, 'open': True, 'banner': s.recv(120).decode('utf-8', 'replace').strip()[:80]})
+        except OSError as e:
+            box.append({'host': t, 'open': False, 'error': str(e)[:80]})
+
     for t in targets:
         left = end - time.time()
         if left < 2:
             out.append({'host': t, 'open': False, 'error': 'skipped (out of time)'})
             continue
-        try:
-            with socket.create_connection((t, 25), timeout=min(5, left)) as s:
-                s.settimeout(min(5, max(1, end - time.time())))
-                banner = s.recv(120).decode('utf-8', 'replace').strip()
-            out.append({'host': t, 'open': True, 'banner': banner[:80]})
+        box = []
+        th = threading.Thread(target=attempt, args=(t, box), daemon=True)
+        th.start()
+        th.join(min(12, left))
+        r = box[0] if box else {'host': t, 'open': False, 'error': 'no answer in time'}
+        out.append(r)
+        if r['open']:
             break
-        except OSError as e:
-            out.append({'host': t, 'open': False, 'error': str(e)[:80]})
     return {'ok': any(x['open'] for x in out), 'tries': out}
 
 
