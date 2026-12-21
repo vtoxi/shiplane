@@ -12,15 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Python 3.8 is not published for Ubuntu 26.04 (ubuntu-latest), so the oldest supported version runs on 24.04
+          # Runners are pinned to Ubuntu 24.04 (ubuntu-latest moves to 26.04, which has no Python 3.8), so the oldest supported version stays testable
           - {python: '3.8', os: ubuntu-24.04}
-          - {python: '3.12', os: ubuntu-latest}
+          - {python: '3.12', os: ubuntu-24.04}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
       - run: pip install coverage
@@ -29,11 +29,11 @@ jobs:
 
   # The mail server tested against the REAL Postfix, Dovecot and Rspamd (it rewrites their configuration, so only on this throwaway runner).
   mail:
-    runs-on: ubuntu-24.04            # the package set below is the one known to install; ubuntu-latest moved to 26.04
+    runs-on: ubuntu-24.04            # the package set below is the one known to install; pinned because ubuntu-latest moved to 26.04
     continue-on-error: true          # informative until it has proven stable on GitHub's runners
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install the mail software
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-24.04
     continue-on-error: true          # informative until it has proven stable on GitHub's runners
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install, then upgrade
         run: |
           for round in install upgrade; do

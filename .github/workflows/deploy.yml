@@ -33,7 +33,7 @@ permissions:
 jobs:
   # Runs first and lists EVERYTHING that is missing at once, before the tests spend minutes only to fail at the first empty setting.
   preflight:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -71,7 +71,7 @@ jobs:
   deploy:
     needs: test
     if: ${{ !inputs.check_only }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 20
     env:
@@ -82,9 +82,9 @@ jobs:
       ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
       DIRECT_HTTPS: ${{ vars.DEPLOY_DIRECT_HTTPS }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 

@@ -70,15 +70,15 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
       group: shiplane-${{ inputs.site }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: inputs.node-version != ''
         with:
           node-version: ${{ inputs.node-version }}
@@ -89,7 +89,7 @@ jobs:
           BUILD: ${{ inputs.build-command }}
         run: bash -euo pipefail -c "$BUILD"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ${{ inputs.shiplane-repo }}
           ref: ${{ inputs.shiplane-ref }}
@@ -97,7 +97,7 @@ jobs:
           sparse-checkout: scripts/shiplane-deploy.py
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
