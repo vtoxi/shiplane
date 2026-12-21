@@ -565,9 +565,15 @@ def test_port25():
     """Can this server send mail the normal way? Many hosts (Hetzner, AWS, Google, Azure) block outgoing port 25 until you ask."""
     targets = ['gmail-smtp-in.l.google.com', 'mx1.mail.icloud.com', 'mx.mail.yahoo.com']
     out = []
+    end = time.time() + 24                                                  # the whole probe stays well under the caller's 40 s
     for t in targets:
+        left = end - time.time()
+        if left < 2:
+            out.append({'host': t, 'open': False, 'error': 'skipped (out of time)'})
+            continue
         try:
-            with socket.create_connection((t, 25), timeout=6) as s:
+            with socket.create_connection((t, 25), timeout=min(5, left)) as s:
+                s.settimeout(min(5, max(1, end - time.time())))
                 banner = s.recv(120).decode('utf-8', 'replace').strip()
             out.append({'host': t, 'open': True, 'banner': banner[:80]})
             break
