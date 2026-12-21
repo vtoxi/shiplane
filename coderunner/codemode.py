@@ -511,7 +511,7 @@ def run(code, funcs=None, values=None, seconds=60):
     except SyntaxError as e:
         raise CodeError('syntax error on line %s: %s' % (e.lineno, e.msg))
     except (MemoryError, RecursionError):      # Python 3.8's parser gives up on deep nesting this way
-        raise Limit('syntax error: nested too deeply')
+        raise CodeError('syntax error: nested too deeply')
     it = Interp(funcs, values, seconds)
     last = None
     try:
