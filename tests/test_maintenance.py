@@ -244,7 +244,7 @@ def test_disk_clean_releases_commands_and_free_space():
 
 def test_disk_clean_limits_and_fixed_commands():
     m.run = lambda cfg, remote, inp=None, timeout=60: (0, '1000' if remote.startswith('df') else 'done')
-    for given, expected in ((0, 1), (-5, 1), (99, 10), ('4', 4)):
+    for given, expected in ((0, 1), (-5, 1), (99, 9), (10, 9), ('4', 4)):
         captured = []
         m.run = lambda cfg, remote, inp=None, timeout=60, c=captured: (0, '1') if remote.startswith('df') else (c.append(inp.decode()) or (0, ''))
         m.disk_clean(CFG, {'what': 'releases', 'keep': given})

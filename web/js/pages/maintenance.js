@@ -88,6 +88,13 @@ function cronTab() {
 // ------------------------------------------------------------------- disk
 function diskTab() {
   const box = h('div', { class: 'space-y-6' });
+  const keepInput = h('input', { class: 'input', type: 'number', min: 1, max: 9, step: 1, value: 3, 'aria-label': 'Releases to keep per site (1 to 9)', style: 'width:4.5rem;padding-top:.25rem;padding-bottom:.25rem' });
+  const keepValue = () => {                                              // always a whole number from 1 to 9, shown back in the box
+    const n = Math.max(1, Math.min(9, Math.round(Number(keepInput.value)) || 3));
+    keepInput.value = n;
+    return n;
+  };
+  keepInput.addEventListener('change', keepValue);
   async function clean(body, title, message) {
     const c = await confirmDialog({ title, message, confirmLabel: 'Clean up', tone: 'primary' });
     if (!c.confirmed) return;
@@ -105,7 +112,11 @@ function diskTab() {
     box.replaceChildren(
       Card({ title: 'Disk', subtitle: `${bytes(used)} used of ${bytes(d.disk_total)}` }, Meter({ value: used, max: d.disk_total })),
       Card({ title: 'Sites', subtitle: 'Each deploy keeps a release so you can roll back. Cleaning keeps the newest ones and never the live release.',
-        actions: Button({ label: 'Keep newest 3 everywhere', icon: 'trash', size: 'sm', onClick: () => clean({ what: 'releases', keep: 3 }, 'Remove old releases of all sites?', 'The live release and the 3 newest are kept.') }) },
+        actions: h('div', { class: 'flex items-center gap-2 text-sm' }, 'Keep newest', keepInput, 'everywhere',
+          Button({ label: 'Clean up', icon: 'trash', size: 'sm', onClick: () => {
+            const keep = keepValue();
+            clean({ what: 'releases', keep }, 'Remove old releases of all sites?', `The live release and the ${keep} newest ${keep === 1 ? 'one is' : 'are'} kept; everything older is removed.`);
+          } })) },
         Table({
           columns: [
             { label: 'Site', render: (s) => h('a', { href: `#/sites/${s.name}`, class: 'font-medium hover:underline' }, s.name) },

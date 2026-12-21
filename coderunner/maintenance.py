@@ -154,7 +154,7 @@ CLEANERS = {
 def disk_clean(cfg, a):
     what = a.get('what')
     if what == 'releases':
-        keep = max(1, min(10, int(a.get('keep', 3))))
+        keep = max(1, min(9, int(a.get('keep', 3))))
         name = str(a.get('name') or '')
         target = '/srv/%s' % deploy._name(name) if name else '/srv/*'
         cmd = PRUNE_RELEASES % (keep, target)
