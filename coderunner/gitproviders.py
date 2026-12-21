@@ -267,6 +267,32 @@ def detect(sid, repo, branch):
 
 
 # ------------------------------------------------------------------ one-click connect
+def _hook(s, repo, hook_url, secret):
+    """Create the push webhook. Returns (created, note). A hook that already points at this URL counts as done."""
+    if s['provider'] == 'github':
+        code, body = _api(s, 'POST', '/repos/%s/hooks' % repo, {'name': 'web', 'active': True, 'events': ['push'], 'config': {'url': hook_url, 'content_type': 'json', 'secret': secret}})
+    else:
+        code, body = _api(s, 'POST', '/projects/%s/hooks' % _pid(s, repo), {'url': hook_url, 'push_events': True, 'token': secret, 'enable_ssl_verification': True})
+    if code in (200, 201):
+        return True, ''
+    if code == 422 and 'already exists' in json.dumps(body).lower():
+        return False, 'GitHub already has a webhook for this address. If pushes do not deploy, delete it there and add it again so the secret matches.'
+    return False, 'The webhook could not be added (%s): deploy with the button, or add it by hand.' % code
+
+
+def add_hook(sid, repo, hook_url, secret):
+    """Webhook only, for a repository that is already connected. The sign-in is forgotten afterwards."""
+    s = _get(sid)
+    try:
+        _repo(s, repo)
+        if not str(hook_url).startswith('https://'):
+            raise ValueError('This portal is not reachable over public HTTPS, so GitHub/GitLab could not call it')
+        made, note = _hook(s, repo, hook_url, secret)
+    finally:
+        forget(sid)
+    return {'hook': made, 'hook_note': note}
+
+
 def link(sid, repo, public_key, hook_url, secret, name):
     """Add the read-only deploy key and the push webhook. Returns what was done; the webhook is skipped (with the reason) when the portal is not public HTTPS."""
     s = _get(sid)
@@ -283,12 +309,6 @@ def link(sid, repo, public_key, hook_url, secret, name):
     if not str(hook_url).startswith('https://'):
         done['hook_note'] = 'The webhook was not added: this portal is not reachable over public HTTPS, so GitHub/GitLab could not call it. Use Deploy now, or publish the portal and add the webhook later.'
     else:
-        if s['provider'] == 'github':
-            code, body = _api(s, 'POST', '/repos/%s/hooks' % repo, {'name': 'web', 'active': True, 'events': ['push'], 'config': {'url': hook_url, 'content_type': 'json', 'secret': secret}})
-        else:
-            code, body = _api(s, 'POST', '/projects/%s/hooks' % _pid(s, repo), {'url': hook_url, 'push_events': True, 'token': secret, 'enable_ssl_verification': True})
-        done['hook'] = code in (200, 201)
-        if not done['hook']:
-            done['hook_note'] = 'The webhook could not be added (%s): deploy with the button, or add it by hand.' % code
+        done['hook'], done['hook_note'] = _hook(s, repo, hook_url, secret)
     forget(sid)                                                   # the token has done its job
     return done

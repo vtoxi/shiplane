@@ -100,6 +100,23 @@ export function GitTab(site) {
     return Fold('Repository and build', `${g.repo} · ${g.branch} · ${(BUILDS.find((b) => b.value === g.build) || BUILDS[0]).label.split(':')[0]}`, body);
   }
 
+  function addWebhook(g) {
+    const provider = /gitlab/.test(g.repo) ? 'gitlab' : 'github';
+    const token = Input({ type: 'password', placeholder: provider === 'gitlab' ? 'glpat-...' : 'ghp_... or github_pat_...', autocomplete: 'off', mono: true });
+    const m = openModal({ title: 'Add the webhook automatically', body: h('div', { class: 'space-y-4' },
+      h('p', { class: 'text-sm text-muted' }, provider === 'gitlab' ? 'Paste a GitLab personal access token with the api scope. ' : 'Paste a GitHub token that can manage webhooks (classic: admin:repo_hook, or a fine-grained token with Webhooks: read and write on this repository). ',
+        'It is used once to create the webhook and then forgotten; it is never saved.'),
+      Field({ label: 'Access token' }, token)),
+      actions: [Button({ label: 'Add the webhook', variant: 'primary', onClick: async () => {
+        const s = await attempt(api('/api/gitprov/token', { provider, token: token.value }));
+        if (!s) return;
+        const r = await attempt(api('/api/git/webhook', { name: site.name, session: s.session }));
+        if (!r) return;
+        m.close();
+        toast(r.hook ? 'Webhook added: every push to the branch now deploys' : r.hook_note, { tone: r.hook ? 'ok' : 'info', timeout: 12000 });
+      } })] });
+  }
+
   function connected(g) {
     const last = g.last;
     const deployNow = Button({ label: 'Deploy now', icon: 'rocket', variant: 'primary', disabled: g.running, onClick: () => busy(deployNow, async () => {
@@ -120,6 +137,7 @@ export function GitTab(site) {
       log,
       Fold('Deploy on every push', `GitHub or GitLab calls this site whenever you push to ${g.branch}`,
         h('div', { class: 'space-y-3' }, Field({ label: 'Payload URL' }, CopyBox(location.origin + g.hook)),
+          canEdit() ? Button({ label: 'Add the webhook automatically', size: 'sm', variant: 'primary', icon: 'link', onClick: () => addWebhook(g) }) : null,
           canEdit() ? Button({ label: 'Show setup steps with a new secret', size: 'sm', onClick: async () => {
             const c = await confirmDialog({ title: 'Make a new secret?', message: 'The old secret stops working at once. Put the new one into GitHub or GitLab.', confirmLabel: 'Make new secret', tone: 'primary' });
             if (!c.confirmed) return;

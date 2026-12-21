@@ -504,5 +504,12 @@ def test_a_failing_sign_in_step_creates_nothing():
     assert g.create(CFG, NEW, 'bob', lambda name: {'key': True})['linked'] == {'key': True}
 
 
+
+def test_repo_path_reads_https_and_ssh_addresses():
+    for a in ('https://github.com/acme/site.git', 'git@github.com:acme/site.git', 'https://github.com/acme/site', 'ssh://git@github.com/acme/site.git'):
+        assert g.repo_path(a) == 'acme/site', a
+    assert g.repo_path('https://gitlab.com/team/sub/app.git') == 'team/sub/app' and g.repo_path('/local/path') == '' and g.repo_path('git@x:a b') == ''
+
+
 if __name__ == '__main__':
     run_tests(globals(), before=restore)

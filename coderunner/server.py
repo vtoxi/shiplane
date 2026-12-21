@@ -1403,6 +1403,16 @@ def api_gitprov_connect(qs, body):
     return dict(gitdeploy.public(name), secret=secret, linked=linked)
 
 
+@route('POST', '/api/git/webhook', role='admin')
+def api_git_webhook(qs, body):
+    """Add the push webhook to the repository of a connected site {name, session}: sign in with /api/gitprov/token or /device first; the sign-in is used once and forgotten."""
+    _git_guard(body)
+    name = body.get('name', '')
+    out = gitdeploy.add_webhook(name, body.get('session'), _public_base())
+    audit('git-webhook', name, 'created' if out['hook'] else 'not created')
+    return out
+
+
 @route('POST', '/api/git/key', role='admin')
 def api_git_key(qs, body):
     """Create the site's deploy key and return its public half (add it to the repository as a read-only deploy key)."""

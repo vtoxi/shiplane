@@ -211,6 +211,23 @@ def provider_link(cfg, name, sid, repo, base):
     return gitproviders.link(sid, repo, key, (base + '/api/hooks/git?site=' + name) if base else '', secret, name)
 
 
+def repo_path(address):
+    """owner/name from https://host/owner/name(.git) or git@host:owner/name(.git); '' when it is not one of those."""
+    m = re.match(r'^(?:https?://[^/]+/|git@[^:]+:|ssh://git@[^/]+/)([A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+){1,5})/?$', str(address))
+    return re.sub(r'\.git$', '', m.group(1)) if m else ''
+
+
+def add_webhook(name, sid, base):
+    """Create the push webhook for a site that is already connected to a repository (the repository comes from its saved setup)."""
+    c = _store().get(name)
+    if not c:
+        raise LookupError('This site is not connected to a repository')
+    repo = repo_path(c['repo'])
+    if not repo:
+        raise ValueError('Could not read the repository name from %s' % c['repo'])
+    return gitproviders.add_hook(sid, repo, (base + '/api/hooks/git?site=' + name) if base else '', c['secret'])
+
+
 def create(cfg, body, user, before=None):
     """A new site straight from a repository: {'app': {name, hostname, type, port, ...}, 'git': {repo, branch, build, ...}}. Returns {'job': id}."""
     app = deploy.validate_app(dict(body.get('app') or {}, source=''), need_source=False)

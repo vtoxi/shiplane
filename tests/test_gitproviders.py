@@ -228,6 +228,20 @@ def test_connect_without_a_public_address_skips_the_webhook_and_says_why():
     assert not [c for c in CALLS if c[1].endswith('/hooks')]
 
 
+def test_add_hook_to_a_connected_repository():
+    sid = signed_in()
+    ROUTES[('POST', '/repos/acme/site/hooks')] = (201, {})
+    assert gp.add_hook(sid, 'acme/site', 'https://p.example.com/h', 'sec') == {'hook': True, 'hook_note': ''} and sid not in gp.SESSIONS
+    assert not [c for c in CALLS if c[1].endswith('/keys')]                       # no deploy key: only the webhook
+    sid = signed_in()
+    ROUTES[('POST', '/repos/acme/site/hooks')] = (422, {'errors': [{'message': 'Hook already exists on this repository'}]})
+    out = gp.add_hook(sid, 'acme/site', 'https://p.example.com/h', 'sec')
+    assert not out['hook'] and 'already has a webhook' in out['hook_note']
+    sid = signed_in()
+    raises(gp.add_hook, sid, 'acme/site', 'http://10.0.0.1/h', 's', text='public HTTPS')
+    assert sid not in gp.SESSIONS                                                   # the sign-in is gone even when it failed
+
+
 def test_connect_failures():
     sid = signed_in()
     ROUTES[('POST', '/repos/acme/site/keys')] = (500, {'message': 'boom'})
