@@ -125,6 +125,11 @@ export function GitTab(site) {
       if (r.queued) { toast('A deploy is already running: the newest code goes out right after it', { tone: 'info' }); return; }
       trackDeploy(r.job, site.name, { host: site.hostname, onDone: () => load() });     // progress shows in the floating panel
     }) });
+    const ciBox = h('span', {}, 'checking ...');
+    api(`/api/git/ci?name=${encodeURIComponent(site.name)}`).then(c => {
+      const ok = c.conclusion === 'success', run = c.status && c.status !== 'completed';
+      fill(ciBox, c.note ? h('span', { class: 'text-muted' }, c.note) : h('a', { href: c.url, target: '_blank', rel: 'noopener' }, Badge(`${c.name || 'run'}: ${run ? c.status.replace('_', ' ') : c.conclusion || 'unknown'}`, run ? 'warn' : ok ? 'ok' : 'bad', { dot: true })));
+    }).catch(() => fill(ciBox, 'not available'));
     const result = !last ? Badge('not deployed from Git yet', 'neutral') : last.rolled_back ? Badge('rolled back: failed its health check', 'bad') : last.ok ? Badge('deployed', 'ok', { dot: true }) : Badge('failed', 'bad', { dot: true });
     return h('div', { class: 'space-y-4' }, siteNeeds(g),
       Card({ title: h('span', { class: 'inline-flex items-center gap-2' }, Logo(/gitlab/.test(g.repo) ? 'gitlab' : /github/.test(g.repo) ? 'github' : 'git', 'h-4 w-4'), withHelp('Connected repository', 'deploy-from-git')), actions: deployNow },
@@ -133,7 +138,8 @@ export function GitTab(site) {
           ['Branch', h('code', { class: 'font-mono text-xs' }, g.branch)],
           ['Last deploy', last ? `${new Date(last.at * 1000).toLocaleString()} by ${last.by}` : null],
           ['Commit', last && last.sha ? h('span', {}, h('code', { class: 'font-mono text-xs' }, last.sha.slice(0, 8)), ' ', last.message) : null],
-          ['Result', result]])),
+          ['Result', result],
+          ['Pipeline (GitHub Actions)', ciBox]])),
       log,
       Fold('Deploy on every push', `GitHub or GitLab calls this site whenever you push to ${g.branch}`,
         h('div', { class: 'space-y-3' }, Field({ label: 'Payload URL' }, CopyBox(location.origin + g.hook)),

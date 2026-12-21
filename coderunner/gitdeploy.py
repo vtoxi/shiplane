@@ -10,6 +10,7 @@ import re
 import secrets
 import threading
 import time
+import urllib.parse
 from collections import deque
 
 from . import activity, alerts, cloudflare, deploy, gitproviders, perf, settings
@@ -74,6 +75,24 @@ def public(name):
         return {'connected': False}
     return {'connected': True, 'repo': c['repo'], 'branch': c['branch'], 'build': c['build'], 'build_cmd': c.get('build_cmd', ''), 'output': c['output'], 'key': bool(c.get('key')), 'last': c.get('last'),
             'running': bool(RUNNING.get(name) and not deploy.JOBS.get(RUNNING[name], deploy.Job()).done), 'hook': '/api/hooks/git?site=' + name}
+
+
+def ci(name):
+    """The newest GitHub Actions run on the site's branch. No token is kept, so only public repositories answer; anything else is a note, never an error."""
+    c = _store().get(name)
+    if not c:
+        raise LookupError('This site is not connected to Git')
+    if not re.search(r'github\.com[:/]', c['repo']):
+        return {'note': 'Pipeline status is only read for GitHub repositories'}
+    path = repo_path(c['repo'])
+    code, body = gitproviders.fetch('GET', 'https://api.github.com/repos/%s/actions/runs?branch=%s&per_page=1' % (path, urllib.parse.quote(c['branch'], safe='')))
+    if code != 200 or not isinstance(body, dict):
+        return {'note': 'GitHub did not share the runs (a private repository, or no Actions here)'}
+    runs = body.get('workflow_runs') or []
+    if not runs:
+        return {'note': 'No GitHub Actions runs on %s yet' % c['branch']}
+    r = runs[0]
+    return {'name': str(r.get('name', ''))[:80], 'status': r.get('status'), 'conclusion': r.get('conclusion'), 'sha': str(r.get('head_sha', ''))[:40], 'url': r.get('html_url', ''), 'at': r.get('updated_at', '')}
 
 
 def save(cfg, body):

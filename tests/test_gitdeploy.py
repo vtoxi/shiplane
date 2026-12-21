@@ -511,5 +511,20 @@ def test_repo_path_reads_https_and_ssh_addresses():
     assert g.repo_path('https://gitlab.com/team/sub/app.git') == 'team/sub/app' and g.repo_path('/local/path') == '' and g.repo_path('git@x:a b') == ''
 
 
+def test_ci_reads_the_newest_github_actions_run():
+    real, urls = g.gitproviders.fetch, []
+    try:
+        settings.put('git', {'s1': {'repo': 'git@github.com:acme/site.git', 'branch': 'main', 'build': 'none', 'output': '', 'secret': 'x'}, 's2': {'repo': 'git@gitlab.com:a/b.git', 'branch': 'main', 'build': 'none', 'output': '', 'secret': 'x'}})
+        g.gitproviders.fetch = lambda m, url, *a, **k: urls.append(url) or (200, {'workflow_runs': [{'name': 'CI', 'status': 'completed', 'conclusion': 'failure', 'head_sha': 'abc', 'html_url': 'https://x/1', 'updated_at': 't'}]})
+        r = g.ci('s1')
+        assert r['conclusion'] == 'failure' and r['name'] == 'CI' and 'repos/acme/site/actions/runs?branch=main' in urls[0], (r, urls)
+        g.gitproviders.fetch = lambda *a, **k: (404, None)
+        assert 'note' in g.ci('s1') and 'note' in g.ci('s2')
+        g.gitproviders.fetch = lambda *a, **k: (200, {'workflow_runs': []})
+        assert 'No GitHub Actions' in g.ci('s1')['note']
+    finally:
+        g.gitproviders.fetch = real
+
+
 if __name__ == '__main__':
     run_tests(globals(), before=restore)

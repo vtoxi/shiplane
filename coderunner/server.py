@@ -47,7 +47,7 @@ PUBLIC_FILES = {'/status': 'status.html', '/pub/status.js': 'status.js', '/pub/s
                 '/pub/manifest.webmanifest': 'manifest.webmanifest', '/sw.js': 'sw.js'}
 # A user limited to some sites (users.sites) may call only these: the site name is in the body ('name') or the query string. Everything else is refused.
 SITE_BODY = {'/api/site/check', '/api/site/env', '/api/site/rename', '/api/site/run', '/api/deploy', '/api/action', '/api/git/save', '/api/git/key', '/api/git/deploy', '/api/git/disconnect'}
-SITE_QUERY = {'/api/site/env/values', '/api/logs', '/api/site/config', '/api/git', '/api/logs/stream'}
+SITE_QUERY = {'/api/site/env/values', '/api/logs', '/api/site/config', '/api/git', '/api/git/ci', '/api/logs/stream'}
 SCOPED_OPEN = {'/api/session', '/api/status', '/api/job', '/api/health', '/api/monitor', '/api/upload', '/api/routes'}
 DEPLOY_KEY_PATHS = {'/api/deploy', '/api/job', '/api/status', '/api/upload', '/api/session'}   # what a deploy-only API key may call
 MAX_JSON = 2 * 1024 * 1024        # API bodies are small; a bigger one is refused before it is read into memory
@@ -1305,6 +1305,12 @@ def _git_guard(*bodies):
 def api_git(qs, body):
     """The Git setup of one site (never the webhook secret)."""
     return gitdeploy.public(qs.get('name', [''])[0])
+
+
+@route('GET', '/api/git/ci', role='admin')
+def api_git_ci(qs, body):
+    """The newest GitHub Actions run on the site's branch (public repositories only)."""
+    return gitdeploy.ci(qs.get('name', [''])[0])
 
 
 @route('POST', '/api/git/save', role='admin')

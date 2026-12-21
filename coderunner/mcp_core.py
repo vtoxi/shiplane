@@ -148,6 +148,7 @@ tool('shiplane_site_promote', 'w', 'POST', '/api/site/promote', 'Promote staging
 # ---- deploy
 tool('shiplane_deploy_git', 'w', 'POST', '/api/git/deploy', 'Deploy a site from its connected Git repository now (pull, build, release, health check).', name=NAME)
 tool('shiplane_git_info', 'r', 'GET', '/api/git', 'Git connection of a site (repository, branch, last deploy), or of all sites.', name=P('string', 'Site name (omit for all)'))
+tool('shiplane_git_ci', 'r', 'GET', '/api/git/ci', 'Latest GitHub Actions run on a connected site\'s branch (public repositories); pair with shiplane_git_info for the last deploy.', name=NAME)
 tool('shiplane_git_save', 'w', 'POST', '/api/git/save', 'Save a site\'s Git settings (repository, branch, build command, output folder, auto-deploy).', name=NAME, repo=P('string', 'Repository URL'), branch=P('string', 'Branch'), build=P('string', 'npm / none / ...'),
      buildCmd=P('string', 'Build command'), output=P('string', 'Output folder'), auto=P('boolean', 'Deploy on every push'))
 tool('shiplane_git_create', 'w', 'POST', '/api/git/create', 'Create a NEW site from a Git repository and deploy it.', app=P('object', 'Site settings: name, hostname, type...', True), git=P('object', 'Git settings: repo, branch, build...', True),
