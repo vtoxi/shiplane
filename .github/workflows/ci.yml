@@ -56,3 +56,30 @@ jobs:
           sudo chgrp ssl-cert /etc/shiplane-mail/tls/privkey.pem /etc/shiplane-mail/tls/fullchain.pem; sudo chmod 0640 /etc/shiplane-mail/tls/privkey.pem; sudo chmod 0644 /etc/shiplane-mail/tls/fullchain.pem
       - name: Run the mail integration test
         run: sudo env SHIPLANE_MAIL_INTEGRATION=1 python3 tests/test_mail_integration.py
+
+  # The installer run twice (install, then upgrade) on a clean Ubuntu 24.04 runner, as a fresh VPS would get it: real apt, Caddy, cloudflared, systemd.
+  install:
+    runs-on: ubuntu-24.04
+    continue-on-error: true          # informative until it has proven stable on GitHub's runners
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, then upgrade
+        run: |
+          for round in install upgrade; do
+            echo "::group::$round"
+            python3 - <<'PY'
+          import shutil, sys
+          sys.path[:0] = ['scripts', '.']
+          import install_on_server as i
+          shutil.copy(i.pack(), '/tmp/coderunner.tgz')
+          open('/tmp/install.sh', 'w').write(i.render('smoke.test.example', 'admin@example.com'))
+          PY
+            bash /tmp/install.sh
+            echo "::endgroup::"
+          done
+      - name: Check the result
+        run: |
+          [ "$(systemctl is-active coderunner)" = active ] || { sudo journalctl -u coderunner --no-pager | tail -n 40; exit 1; }
+          curl -fsS -H 'Host: smoke.test.example' http://127.0.0.1:8765/api/auth/me | grep -q '"auth"'
+          curl -fsS -H 'Host: smoke.test.example' http://127.0.0.1/api/auth/me | grep -q '"auth"'     # through Caddy
+          sudo grep -q '^CODERUNNER_ALLOW_HOSTS=smoke.test.example$' /etc/coderunner.env
